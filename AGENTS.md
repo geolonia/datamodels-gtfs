@@ -13,15 +13,26 @@ Owner: See catalog-info.yaml
 
 ## Setup
 
-- Install: See README for setup
-- Dev: See README for dev command
+- Install: `uv sync`
+- Run: `uv run datamodels-gtfs --help`
 
 ## Test & Lint
 
-- Lint: See README for lint command
-- Test: See README for test command
+- Lint: `uv run ruff check .`
+- Test: `uv run pytest`
+- Published schemas: `uv run python scripts/update_schemas.py --check` (refresh without `--check`)
 
 ## Constraints
+
+- The source of truth for every attribute is the catalog: `models/transit/<Type>/schema.json`,
+  `mapping/gtfs-jp-v4.yaml` and `notes.yaml` in geolonia/datamodels, and the decisions in
+  geolonia/datamodels#358 and #375. Do not invent attributes or rules; link the decision in code comments.
+- Runtime dependencies: the standard library only, plus `protobuf` for the realtime part. `jsonschema`
+  is an optional extra (`validate`) and a dev dependency.
+- Every problem has a stable `code` and a message in English and Japanese.
+- Test fixtures are small extracts of real ODPT feeds (CC BY 4.0, credit 東京都交通局 /
+  公共交通オープンデータセンター, see `tests/fixtures/README.md`); never commit whole feeds.
+- Do not name downstream products that use this tool in issues, PRs or code.
 
 - Do not commit secrets.
 - Prefer small PRs with tests.

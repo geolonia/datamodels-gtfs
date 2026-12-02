@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://datamodels.jp/schema/transit/Agency/v1.1.0.json",
+  "title": "Agency",
+  "description": "One agency of a GTFS-JP feed (version 4.0), from agency.txt: the organisation riders see as running the service, such as a bus company or a municipality",
+  "x-version": "1.1.0",
+  "x-license-url": "https://datamodels.jp/LICENSE-CONTENT",
+  "x-model-tags": "transit, GTFS, GTFS-JP, agency, operator, Japan",
+  "x-derived-from": "https://www.mlit.go.jp/commmmons/document/007/",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uri",
+      "description": "Entity id (URN)"
+    },
+    "type": {
+      "type": "string",
+      "const": "Agency",
+      "description": "Entity type"
+    },
+    "@context": {
+      "description": "JSON-LD context of the entity, optional: a context URL or a list of context URLs",
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uri"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "minItems": 1
+        }
+      ]
+    },
+    "agencyId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "GTFS agency id (agency_id)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/agencyId"
+    },
+    "label": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "required": [
+        "ja"
+      ],
+      "description": "Name of the agency (agency_name), per language; ja is required, the reading (ja-Hrkt) and English (en) come from translations.txt",
+      "x-ngsi": {
+        "type": "LanguageProperty"
+      },
+      "x-iri": "http://www.w3.org/2000/01/rdf-schema#label"
+    },
+    "url": {
+      "type": "string",
+      "format": "uri",
+      "description": "URL of the agency's web page (agency_url)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://schema.org/url"
+    },
+    "agencyTimezone": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$",
+      "description": "Time zone of the agency (agency_timezone, an IANA time zone name)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/agencyTimezone"
+    },
+    "agencyLang": {
+      "type": "string",
+      "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
+      "description": "Language of the agency (agency_lang, a BCP 47 language tag)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/agencyLang"
+    },
+    "telephone": {
+      "type": "string",
+      "pattern": "^0[0-9]{1,4}-[0-9]{1,4}-[0-9]{3,4}$",
+      "description": "Phone number for questions (agency_phone): the domestic number from the area code, with hyphens (such as 03-1234-5678)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://schema.org/telephone"
+    },
+    "agencyFareUrl": {
+      "type": "string",
+      "format": "uri",
+      "description": "URL of a web page that sells tickets or explains the fares (agency_fare_url)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/agencyFareUrl"
+    },
+    "email": {
+      "type": "string",
+      "format": "email",
+      "description": "Email address for questions from riders (agency_email)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://schema.org/email"
+    },
+    "cemvSupport": {
+      "type": "integer",
+      "enum": [
+        0,
+        1,
+        2
+      ],
+      "description": "Whether fares can be paid with contactless EMV cards or mobile devices (cemv_support): 0 no information, 1 accepted, 2 not accepted",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/cemvSupport"
+    }
+  },
+  "required": [
+    "id",
+    "type",
+    "agencyId",
+    "label",
+    "url",
+    "agencyTimezone",
+    "agencyLang"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,4 @@
+table_name,field_name,language,translation,record_id,record_sub_id,field_value
+stops,stop_name,ja,愛育クリニック前,0001-01,,
+stops,stop_name,ja-Hrkt,あいいくくりにっくまえ,0001-01,,
+stops,stop_name,en,Aiiku Clinic,0001-01,,

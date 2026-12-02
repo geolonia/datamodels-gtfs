@@ -6,7 +6,7 @@ metadata:
   description: "Convert GTFS-JP feeds and GTFS Realtime to datamodels.jp transit entities (NGSI-LD), and check GTFS-JP Part 2 rules"
   annotations:
     github.com/project-slug: geolonia/datamodels-gtfs
-  tags: ['library']
+  tags: ['library', 'cli', 'gtfs', 'gtfs-jp', 'gtfs-realtime', 'ngsi-ld', 'data-models', 'transit']
 spec:
   type: 'library'
   lifecycle: 'experimental'
