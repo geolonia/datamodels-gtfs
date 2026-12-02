@@ -112,7 +112,11 @@ def _static(args) -> int:
     finally:
         if tmp and os.path.exists(tmp):
             os.unlink(tmp)
-    _report(problems, args.lang, args.problems_json)
+    try:
+        _report(problems, args.lang, args.problems_json)
+    except OSError as e:
+        print(f"cannot write the problems file: {e}", file=sys.stderr)
+        status = 2
     print(_summary(args.lang, count, problems), file=sys.stderr)
     return status
 

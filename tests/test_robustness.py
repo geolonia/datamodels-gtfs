@@ -234,3 +234,21 @@ def test_cli_output_folder_missing(make_feed, tmp_path, capsys):
     assert main(["--lang", "en", "static", str(path), "--feed-key", "k", "-o", str(out)]) == 2
     assert "cannot write the output" in capsys.readouterr().err
     assert not out.parent.exists()
+
+
+def test_cli_problems_json_folder_missing(make_feed, tmp_path, capsys):
+    path = make_feed({"agency.txt": AGENCY_HEADER + KAZAGURUMA})
+    out, pj = tmp_path / "out.jsonl", tmp_path / "missing" / "p.json"
+    assert main(["--lang", "en", "static", str(path), "--feed-key", "k", "-o", str(out),
+                 "--problems-json", str(pj)]) == 2
+    assert "cannot write the problems file" in capsys.readouterr().err
+    assert out.exists()  # the entities were complete and are kept
+
+
+def test_cli_validate_broken_schema_file(tmp_path, capsys):
+    (tmp_path / "transit" / "Agency").mkdir(parents=True)
+    (tmp_path / "transit" / "Agency" / "v1.json").write_text("{not json")
+    f = tmp_path / "in.jsonl"
+    f.write_text('{"id": "x", "type": "Agency"}\n')
+    assert main(["--lang", "en", "validate", str(f), "--schemas", str(tmp_path)]) == 2
+    assert "cannot read" in capsys.readouterr().err

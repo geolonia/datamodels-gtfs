@@ -38,12 +38,19 @@ class SchemaStore:
         """The schema of ``entity_type``, or ``None`` when the catalog has no such type."""
         if self.directory is not None:
             path = self.directory / "transit" / entity_type / "v1.json"
-            return json.loads(path.read_text("utf-8")) if path.is_file() else None
+            if not path.is_file():
+                return None
+            try:
+                return json.loads(path.read_text("utf-8"))
+            except (OSError, UnicodeError, json.JSONDecodeError) as e:
+                raise ToolError(f"cannot read {path}: {e}") from e
         url = SCHEMA_URL.format(type=entity_type)
         req = urllib.request.Request(url, headers={"User-Agent": "datamodels-gtfs"})
         try:
             with urllib.request.urlopen(req, timeout=30) as resp:  # noqa: S310 (fixed https URL)
                 return json.load(resp)
+        except json.JSONDecodeError as e:
+            raise ToolError(f"cannot read {url}: not JSON ({e})") from e
         except urllib.error.HTTPError as e:
             if e.code == 404:
                 return None
