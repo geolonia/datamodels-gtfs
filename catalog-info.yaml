@@ -1,0 +1,16 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  namespace: geolonia
+  name: datamodels-gtfs
+  description: "Convert GTFS-JP feeds and GTFS Realtime to datamodels.jp transit entities (NGSI-LD), and check GTFS-JP Part 2 rules"
+  annotations:
+    github.com/project-slug: geolonia/datamodels-gtfs
+  tags: ['library']
+spec:
+  type: 'library'
+  lifecycle: 'experimental'
+  owner: group:geolonia/geonicdb
+  # accessGrants:
+  #   - team: group:geolonia/team-name
+  #     permission: write  # read | triage | write | maintain | admin
