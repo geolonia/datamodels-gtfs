@@ -1,0 +1,149 @@
+"""Feed reading errors, row checks, language tags and the CLI's error paths (self-review of #2)."""
+
+from __future__ import annotations
+
+import json
+import zipfile
+
+import pytest
+
+from datamodels_gtfs.cli import main
+from datamodels_gtfs.feed import Feed, FeedError
+from datamodels_gtfs.lang import normalize
+from datamodels_gtfs.problems import Problems
+from datamodels_gtfs.static import convert
+from datamodels_gtfs.validate import errors
+
+from .conftest import SCHEMAS
+from .test_agency import AGENCY_HEADER, KAZAGURUMA
+
+TR_HEADER = "table_name,field_name,language,translation,record_id,record_sub_id,field_value\n"
+
+
+def run(path):
+    problems = Problems()
+    with Feed(path) as feed:
+        entities = list(convert(feed, "k", ["Agency"], False, problems))
+    return entities, problems
+
+
+def test_duplicate_agency_id(make_feed):
+    path = make_feed({"agency.txt": AGENCY_HEADER + KAZAGURUMA + KAZAGURUMA})
+    entities, problems = run(path)
+    assert len(entities) == 1
+    assert [(p.code, p.line) for p in problems] == [("duplicate-id", 3)]
+    assert "line 2" in problems.items[0].en
+
+
+def test_short_row_and_required_fields(make_feed):
+    path = make_feed({"agency.txt": AGENCY_HEADER + "A1,バス\n"})
+    (entity,), problems = run(path)
+    assert entity["label"] == {"languageMap": {"ja": "バス"}}
+    assert [(p.code, p.column) for p in problems] == [
+        ("csv-missing-cells", None),
+        ("required-missing", "agency_url"),
+        ("required-missing", "agency_timezone"),
+        ("required-missing", "agency_lang"),
+    ]
+    assert len(problems.errors) == 3
+
+
+def test_multiline_record_reports_its_first_line(make_feed):
+    path = make_feed({"agency.txt": AGENCY_HEADER + '"A\n1",X,https://example.jp/,Asia/Tokyo,ja,,,\nA2,Y\n'})
+    entities, problems = run(path)
+    assert entities[0]["agencyId"] == "A\n1"
+    assert [(p.code, p.line) for p in problems][0] == ("csv-missing-cells", 4)
+
+
+@pytest.mark.parametrize("content, words", [
+    (b"agency_id,agency_name\nA1,\xff\xfe\n", "not UTF-8"),
+    (b"agency_id,agency_name\nA1,a\x00b\n", "NUL"),
+])
+def test_unreadable_file(tmp_path, content, words):
+    folder = tmp_path / "feed"
+    folder.mkdir()
+    (folder / "agency.txt").write_bytes(content)
+    with pytest.raises(FeedError) as info:
+        run(folder)
+    assert info.value.problem.file == "agency.txt"
+    assert info.value.problem.line == 2
+    assert words in info.value.problem.en
+
+
+def test_cli_unreadable_file_keeps_problems_and_no_output(tmp_path, capsys):
+    folder = tmp_path / "feed"
+    folder.mkdir()
+    (folder / "agency.txt").write_bytes(b"agency_id,agency_name\nA1,\xff\n")
+    out, pj = tmp_path / "out.jsonl", tmp_path / "p.json"
+    assert main(["--lang", "en", "static", str(folder), "--feed-key", "k", "-o", str(out),
+                 "--problems-json", str(pj)]) == 2
+    assert not out.exists()
+    assert [p["code"] for p in json.loads(pj.read_text("utf-8"))] == ["feed-unreadable"]
+    assert list(tmp_path.glob(".datamodels-gtfs-*")) == []
+    assert "agency.txt:2" in capsys.readouterr().err
+
+
+def test_cli_bad_key_leaves_output_alone(make_feed, tmp_path):
+    path = make_feed({"agency.txt": AGENCY_HEADER + KAZAGURUMA})
+    out = tmp_path / "out.jsonl"
+    out.write_text("keep\n")
+    assert main(["static", str(path), "--feed-key", "bad:key", "-o", str(out)]) == 2
+    assert out.read_text() == "keep\n"
+
+
+def test_zip_prefers_top_level(tmp_path):
+    path = tmp_path / "feed.zip"
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("old/agency.txt", AGENCY_HEADER + "OLD,X,https://example.jp/,Asia/Tokyo,ja,,,\n")
+        z.writestr("agency.txt", AGENCY_HEADER + KAZAGURUMA)
+    (entity,), _ = run(path)
+    assert entity["agencyId"] == "8000020131016"
+
+
+def test_language_tags(make_feed):
+    assert normalize("JA-hrkt") == "ja-Hrkt"
+    assert normalize("en-us") == "en-US"
+    assert normalize("ja_Hrkt") is None
+    path = make_feed({
+        "agency.txt": AGENCY_HEADER + KAZAGURUMA,
+        "translations.txt": TR_HEADER
+        + "agency,agency_name,ja_Hrkt,ちよだく,8000020131016,,\n"
+        + "agency,agency_name,EN,Chiyoda City,8000020131016,,\n"
+        + "agency,agency_name,en,Chiyoda,8000020131016,,\n"
+        + "agency,agency_name,fr,Chiyoda,8000020131016,3,\n"
+        + "agency,agency_url,en,https://example.jp/en/,8000020131016,,\n",
+    })
+    (entity,), problems = run(path)
+    assert entity["label"]["languageMap"] == {"ja": "千代田区", "en": "Chiyoda City", "fr": "Chiyoda"}
+    assert [p.code for p in problems] == [
+        "translation-bad-language", "translation-duplicate", "translation-sub-id-not-allowed",
+        "translation-field-not-converted",
+    ]
+
+
+def test_feed_language_is_normalized(make_feed):
+    path = make_feed({
+        "agency.txt": AGENCY_HEADER + KAZAGURUMA,
+        "feed_info.txt": "feed_publisher_name,feed_publisher_url,feed_lang\nX,https://example.jp/,JA\n",
+    })
+    (entity,), _ = run(path)
+    assert entity["label"] == {"languageMap": {"ja": "千代田区"}}
+
+
+def test_validate_checks_uri_format(make_feed, schemas):
+    path = make_feed({"agency.txt": AGENCY_HEADER + "A1,X,not a uri,Asia/Tokyo,ja,,,\n"})
+    (entity,), _ = run(path)
+    assert any(e.startswith("url:") for e in errors(entity, schemas))
+
+
+@pytest.mark.parametrize("line, words", [
+    ("not json", "not JSON"),
+    ("[1, 2]", "not a JSON object"),
+    ('{"id": "x", "type": "../../etc/x"}', "not a type name"),
+    ('{"id": "x", "type": "Nope"}', "no type 'Nope'"),
+])
+def test_cli_validate_bad_lines(tmp_path, capsys, line, words):
+    f = tmp_path / "in.jsonl"
+    f.write_text(line + "\n")
+    assert main(["--lang", "en", "validate", str(f), "--schemas", str(SCHEMAS)]) == 1
+    assert words in capsys.readouterr().err

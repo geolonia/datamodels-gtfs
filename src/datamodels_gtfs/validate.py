@@ -1,14 +1,18 @@
 """Validating entities against the catalog's published JSON Schemas.
 
-Needs the optional dependency ``jsonschema`` (``pip install datamodels-gtfs[validate]``).
-Schemas are read from ``https://datamodels.jp/schema/transit/<Type>/v1.json``,
-or from a folder with the same layout (``<dir>/transit/<Type>/v1.json``).
+Needs the optional dependencies of the ``validate`` extra
+(``pip install 'datamodels-gtfs[validate]'``): jsonschema, with the format
+checkers for ``uri`` and ``email``. Schemas are read from
+``https://datamodels.jp/schema/transit/<Type>/v1.json``, or from a folder with
+the same layout (``<dir>/transit/<Type>/v1.json``).
 """
 
 from __future__ import annotations
 
 import json
 import os
+import re
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -16,6 +20,12 @@ from .ngsi import unwrap
 
 SCHEMA_URL = "https://datamodels.jp/schema/transit/{type}/v1.json"
 ENV_DIR = "DATAMODELS_GTFS_SCHEMAS"
+TYPE_NAME = re.compile(r"^[A-Z][A-Za-z]*$")
+NGSI_TYPES = ("Property", "Relationship", "LanguageProperty", "GeoProperty", "JsonProperty", "VocabProperty")
+
+
+class ToolError(Exception):
+    """The tool cannot validate at all (missing dependency, schema not reachable)."""
 
 
 class SchemaStore:
@@ -24,34 +34,43 @@ class SchemaStore:
         self.directory = Path(directory) if directory else None
         self._validators: dict[str, object] = {}
 
-    def schema(self, entity_type: str) -> dict:
+    def schema(self, entity_type: str) -> dict | None:
+        """The schema of ``entity_type``, or ``None`` when the catalog has no such type."""
         if self.directory is not None:
-            return json.loads((self.directory / "transit" / entity_type / "v1.json").read_text("utf-8"))
+            path = self.directory / "transit" / entity_type / "v1.json"
+            return json.loads(path.read_text("utf-8")) if path.is_file() else None
         url = SCHEMA_URL.format(type=entity_type)
         req = urllib.request.Request(url, headers={"User-Agent": "datamodels-gtfs"})
-        with urllib.request.urlopen(req, timeout=30) as resp:  # noqa: S310 (fixed https URL)
-            return json.load(resp)
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:  # noqa: S310 (fixed https URL)
+                return json.load(resp)
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return None
+            raise ToolError(f"cannot read {url}: {e}") from e
+        except (urllib.error.URLError, TimeoutError) as e:
+            raise ToolError(f"cannot read {url}: {e}") from e
 
     def validator(self, entity_type: str):
         if entity_type not in self._validators:
             try:
-                from jsonschema import Draft202012Validator, FormatChecker
-            except ImportError as e:  # pragma: no cover
-                raise RuntimeError(
-                    "validation needs jsonschema: pip install 'datamodels-gtfs[validate]'"
-                ) from e
+                from jsonschema import Draft202012Validator
+            except ImportError as e:
+                raise ToolError("validation needs jsonschema: pip install 'datamodels-gtfs[validate]'") from e
             schema = self.schema(entity_type)
-            self._validators[entity_type] = Draft202012Validator(schema, format_checker=FormatChecker())
+            self._validators[entity_type] = (
+                None if schema is None
+                else Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
+            )
         return self._validators[entity_type]
 
 
 def key_values(entity: dict) -> dict:
     """The plain key-values form the schemas describe, from key-values or normalized input."""
-    if "@context" not in entity and not any(
-        isinstance(v, dict) and v.get("type") in ("Property", "Relationship", "LanguageProperty",
-                                                  "GeoProperty", "JsonProperty", "VocabProperty")
-        for v in entity.values()
-    ):
+    normalized = "@context" in entity or any(
+        isinstance(v, dict) and v.get("type") in NGSI_TYPES for v in entity.values()
+    )
+    if not normalized:
         return unwrap(entity)
     out = {}
     for name, value in entity.items():
@@ -69,12 +88,19 @@ def key_values(entity: dict) -> dict:
     return out
 
 
-def errors(entity: dict, store: SchemaStore) -> list[str]:
+def errors(entity: object, store: SchemaStore) -> list[str]:
     """Schema errors of one entity, as ``path: message`` lines; empty when it is valid."""
+    if not isinstance(entity, dict):
+        return ["(entity): not a JSON object"]
+    entity_type = entity.get("type")
+    if not isinstance(entity_type, str) or not TYPE_NAME.match(entity_type):
+        return [f"type: {entity_type!r} is not a type name"]
+    validator = store.validator(entity_type)
+    if validator is None:
+        return [f"type: the catalog's transit subject has no type {entity_type!r}"]
     plain = key_values(entity)
-    validator = store.validator(plain.get("type", ""))
     found = []
-    for err in sorted(validator.iter_errors(plain), key=lambda e: list(e.absolute_path)):
+    for err in sorted(validator.iter_errors(plain), key=lambda e: list(map(str, e.absolute_path))):
         path = "/".join(str(p) for p in err.absolute_path) or "(entity)"
         found.append(f"{path}: {err.message}")
     return found

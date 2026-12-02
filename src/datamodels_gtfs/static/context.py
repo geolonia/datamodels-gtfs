@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 
 from ..feed import Feed, Row
 from ..ids import check_feed_key, entity_id
+from ..lang import normalize as normalize_lang
 from ..problems import Problem, Problems
 from ..translations import Translations
 
@@ -27,15 +28,19 @@ class Context:
         return ctx
 
     def _feed_language(self) -> str:
-        """The language of the feed's texts: feed_lang, else the first agency_lang, else ja."""
+        """The language of the feed's texts: feed_lang, else the first agency_lang, else ja.
+
+        A tag the schemas would refuse is skipped like a missing one.
+        """
         for row in self.feed.rows("feed_info.txt"):
-            lang = row.get("feed_lang")
-            if lang and lang.lower() != "mul":
+            lang = normalize_lang(row.get("feed_lang", ""))
+            if lang and lang != "mul":
                 return lang
             break
         for row in self.feed.rows("agency.txt"):
-            if row.get("agency_lang"):
-                return row["agency_lang"]
+            lang = normalize_lang(row.get("agency_lang", ""))
+            if lang:
+                return lang
             break
         return "ja"
 
@@ -50,6 +55,23 @@ class Context:
 
     def problem(self, row: Row, column: str | None, code: str, en: str, ja: str, level: str = "error") -> None:
         self.problems.add(Problem(code, en, ja, file=row.file, line=row.line, column=column, level=level))
+
+    def require(self, row: Row, *columns: str) -> None:
+        """Report each of ``columns`` that is empty or missing (required by GTFS-JP and the schema)."""
+        for column in columns:
+            if row.get(column) is None:
+                self.problem(row, column, "required-missing", f"{column} is required but empty or missing",
+                             f"{column} は必須ですが、空か、ありません")
+
+    def unique(self, seen: dict[str, int], key: str, row: Row, column: str) -> bool:
+        """False, with a problem, when ``key`` was already on an earlier row (whose line is in ``seen``)."""
+        if key in seen:
+            self.problem(row, column, "duplicate-id",
+                         f"{column} {key!r} is already on line {seen[key]}; the row is skipped",
+                         f"{column} {key!r} は {seen[key]} 行目にもあるため、この行は使いません")
+            return False
+        seen[key] = row.line
+        return True
 
     def missing_file(self, name: str) -> None:
         self.problems.add(Problem("file-missing", f"{name} is required but not in the feed",

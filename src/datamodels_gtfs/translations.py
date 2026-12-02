@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .feed import Feed
+from .lang import normalize as normalize_lang
 from .problems import Problem, Problems
 
 FILE = "translations.txt"
@@ -31,6 +32,8 @@ class Translations:
         self._by_record: dict[tuple, dict[str, _Entry]] = {}
         # (table, field, field_value) -> {language: entry}
         self._by_value: dict[tuple, dict[str, _Entry]] = {}
+        # (table, field) pairs a converter looked up, to tell "no such record" from "field not converted"
+        self._fields: set[tuple[str, str]] = set()
 
     @classmethod
     def load(cls, feed: Feed, problems: Problems) -> Translations:
@@ -48,8 +51,20 @@ class Translations:
             problem("translation-missing-value", f"no {', '.join(missing)}; the row is skipped",
                     f"{', '.join(missing)} が無いため、この行は使いません", column=missing[0])
             return
-        table, field, lang, text = row["table_name"], row["field_name"], row["language"], row["translation"]
+        table, field, text = row["table_name"], row["field_name"], row["translation"]
         record_id, sub_id, value = row.get("record_id"), row.get("record_sub_id"), row.get("field_value")
+        lang = normalize_lang(row["language"])
+        if lang is None:
+            problem("translation-bad-language",
+                    f"{row['language']!r} is not a language tag (such as ja-Hrkt or en); the row is skipped",
+                    f"{row['language']!r} は言語タグ（ja-Hrkt、en など）ではないため、この行は使いません",
+                    column="language")
+            return
+        if sub_id and table not in ("stop_times", "feed_info"):
+            problem("translation-sub-id-not-allowed",
+                    f"record_sub_id is only for stop_times; it is ignored for {table}",
+                    f"record_sub_id は stop_times だけのものです。{table} では無視します",
+                    column="record_sub_id", level="warning")
 
         if table == "feed_info":
             if record_id or sub_id or value:
@@ -96,6 +111,7 @@ class Translations:
         A translation into ``lang`` itself that differs from ``text`` is
         reported and ignored, since the field's own value is the original.
         """
+        self._fields.add((table, field))
         result: dict[str, str] = {}
         if text:
             result[lang] = text
@@ -131,11 +147,22 @@ class Translations:
             for key, langs in index.items():
                 if key[0] not in tables:
                     continue
+                converted = (key[0], key[1]) in self._fields
                 for lang, entry in langs.items():
-                    if not entry.used:
+                    if entry.used:
+                        continue
+                    if converted:
                         problems.add(Problem(
                             "translation-unmatched",
                             f"the translation of {key[0]}.{key[1]} into {lang} matches no record",
                             f"{key[0]}.{key[1]} の {lang} への翻訳に当てはまるレコードがありません",
+                            file=FILE, line=entry.line, level="warning",
+                        ))
+                    else:
+                        problems.add(Problem(
+                            "translation-field-not-converted",
+                            f"{key[0]}.{key[1]} has no attribute in the catalog's model, so its translation "
+                            f"into {lang} is not used",
+                            f"{key[0]}.{key[1]} はカタログのモデルに属性が無いため、{lang} への翻訳は使いません",
                             file=FILE, line=entry.line, level="warning",
                         ))

@@ -6,10 +6,11 @@ import argparse
 import json
 import os
 import sys
+import tempfile
 from contextlib import nullcontext
 
 from . import __version__
-from .feed import Feed
+from .feed import Feed, FeedError
 from .problems import Problems
 
 
@@ -61,52 +62,85 @@ def _report(problems: Problems, lang: str, path: str | None) -> None:
             f.write("\n")
 
 
+def _summary(lang: str, count: int, problems: Problems) -> str:
+    errors = len(problems.errors)
+    if lang == "ja":
+        return f"{count} 件のエンティティ、エラー {errors} 件、警告 {len(problems) - errors} 件"
+    return f"{count} entities, {errors} errors, {len(problems) - errors} warnings"
+
+
 def _static(args) -> int:
+    from .ids import check_feed_key
     from .static import convert
 
-    problems = Problems()
-    count = 0
     try:
+        check_feed_key(args.feed_key)
         feed = Feed(args.feed)
-    except FileNotFoundError as e:
+    except (ValueError, FileNotFoundError) as e:
         print(e, file=sys.stderr)
         return 2
-    out_cm = open(args.output, "w", encoding="utf-8") if args.output else nullcontext(sys.stdout)
-    with feed, out_cm as out:
-        try:
-            for entity in convert(feed, args.feed_key, args.types, args.normalized, problems):
-                out.write(json.dumps(entity, ensure_ascii=False) + "\n")
-                count += 1
-        except ValueError as e:
-            print(e, file=sys.stderr)
-            return 2
+    problems = Problems()
+    count = 0
+    tmp = None
+    status = 0
+    try:
+        with feed:
+            if args.output:
+                # Written next to the output and renamed at the end, so a failed run leaves no half file.
+                fd, tmp = tempfile.mkstemp(prefix=".datamodels-gtfs-", suffix=".jsonl",
+                                           dir=os.path.dirname(os.path.abspath(args.output)))
+                out = os.fdopen(fd, "w", encoding="utf-8")
+            else:
+                out = nullcontext(sys.stdout)
+            with out as stream:
+                for entity in convert(feed, args.feed_key, args.types, args.normalized, problems):
+                    stream.write(json.dumps(entity, ensure_ascii=False) + "\n")
+                    count += 1
+        if tmp:
+            os.replace(tmp, args.output)
+            tmp = None
+        status = 1 if problems.errors else 0
+    except FeedError as e:
+        problems.add(e.problem)
+        status = 2
+    finally:
+        if tmp and os.path.exists(tmp):
+            os.unlink(tmp)
     _report(problems, args.lang, args.problems_json)
-    errors = len(problems.errors)
-    if args.lang == "ja":
-        summary = f"{count} 件のエンティティ、エラー {errors} 件、警告 {len(problems) - errors} 件"
-    else:
-        summary = f"{count} entities, {errors} errors, {len(problems) - errors} warnings"
-    print(summary, file=sys.stderr)
-    return 1 if errors else 0
+    print(_summary(args.lang, count, problems), file=sys.stderr)
+    return status
 
 
 def _validate(args) -> int:
-    from .validate import SchemaStore, errors
+    from .validate import SchemaStore, ToolError, errors
 
     store = SchemaStore(args.schemas)
     bad = total = 0
-    stream = sys.stdin if args.input == "-" else open(args.input, encoding="utf-8")
-    with stream:
-        for line_no, line in enumerate(stream, 1):
-            if not line.strip():
-                continue
-            total += 1
-            entity = json.loads(line)
-            found = errors(entity, store)
-            if found:
-                bad += 1
-                for msg in found:
-                    print(f"{args.input}:{line_no} {entity.get('id')}: {msg}", file=sys.stderr)
+    try:
+        stream = sys.stdin if args.input == "-" else open(args.input, encoding="utf-8")
+    except OSError as e:
+        print(e, file=sys.stderr)
+        return 2
+    try:
+        with stream:
+            for line_no, line in enumerate(stream, 1):
+                if not line.strip():
+                    continue
+                total += 1
+                try:
+                    entity = json.loads(line)
+                except json.JSONDecodeError as e:
+                    entity, found = None, [f"(line): not JSON: {e}"]
+                else:
+                    found = errors(entity, store)
+                if found:
+                    bad += 1
+                    eid = entity.get("id") if isinstance(entity, dict) else None
+                    for msg in found:
+                        print(f"{args.input}:{line_no} {eid}: {msg}", file=sys.stderr)
+    except ToolError as e:
+        print(e, file=sys.stderr)
+        return 2
     if args.lang == "ja":
         print(f"{total} 件中 {bad} 件がスキーマに合いません", file=sys.stderr)
     else:

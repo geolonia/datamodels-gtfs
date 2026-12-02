@@ -35,11 +35,17 @@ TEXT = {
 }
 
 
+# Columns GTFS-JP requires besides agency_id (required in the schema too); the entity is still
+# written, so `validate` and the error together show what the feed must fix.
+REQUIRED = ("agency_name", "agency_url", "agency_timezone", "agency_lang")
+
+
 def convert(ctx: Context) -> Iterator[dict]:
     ctx.converted_tables.add(TABLE)
     if not ctx.feed.has(FILE):
         ctx.missing_file(FILE)
         return
+    seen: dict[str, int] = {}
     for row in ctx.feed.rows(FILE, ctx.problems):
         agency_id = row.get("agency_id")
         if agency_id is None:
@@ -50,6 +56,9 @@ def convert(ctx: Context) -> Iterator[dict]:
                         "agency_id がありません。GTFS-JP では必須で、エンティティの id もこれから作るため、"
                         "この行は使いません")
             continue
+        if not ctx.unique(seen, agency_id, row, "agency_id"):
+            continue
+        ctx.require(row, *REQUIRED)
         entity: dict = {"id": ctx.id(TYPE, agency_id), "type": TYPE, "agencyId": agency_id}
         label = ctx.language_map(TABLE, "agency_name", row, record_id=agency_id)
         if label:

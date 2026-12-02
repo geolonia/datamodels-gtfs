@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -33,7 +34,11 @@ def main() -> int:
     args = ap.parse_args()
     stale = []
     for t in TYPES:
-        published = fetch(t)
+        try:
+            published = fetch(t)
+        except (urllib.error.URLError, TimeoutError) as e:
+            print(f"cannot read the schema of {t} from datamodels.jp: {e}", file=sys.stderr)
+            return 2
         path = DEST / t / "v1.json"
         if args.check:
             local = json.loads(path.read_text("utf-8")) if path.exists() else None
