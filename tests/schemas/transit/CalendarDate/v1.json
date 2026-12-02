@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://datamodels.jp/schema/transit/CalendarDate/v1.1.0.json",
+  "title": "CalendarDate",
+  "description": "One row of calendar_dates.txt of a GTFS-JP feed (version 4.0): a day on which a service runs although its calendar says it does not, or does not run although it says it does, such as a public holiday",
+  "x-version": "1.1.0",
+  "x-license-url": "https://datamodels.jp/LICENSE-CONTENT",
+  "x-model-tags": "transit, GTFS, GTFS-JP, calendar, holiday, Japan",
+  "x-derived-from": "https://www.mlit.go.jp/commmmons/document/007/",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uri",
+      "description": "Entity id (URN)"
+    },
+    "type": {
+      "type": "string",
+      "const": "CalendarDate",
+      "description": "Entity type"
+    },
+    "@context": {
+      "description": "JSON-LD context of the entity, optional: a context URL or a list of context URLs",
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uri"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "minItems": 1
+        }
+      ]
+    },
+    "serviceId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Service id (service_id); it may be absent from calendar.txt, so it is text, not a reference to a Calendar",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/serviceId"
+    },
+    "date": {
+      "type": "string",
+      "format": "date",
+      "description": "Day of the exception (date); the GTFS YYYYMMDD written as YYYY-MM-DD",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/date"
+    },
+    "exceptionType": {
+      "type": "integer",
+      "enum": [
+        1,
+        2
+      ],
+      "description": "Kind of exception (exception_type): 1 the service runs on this day, 2 it does not",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/exceptionType"
+    }
+  },
+  "required": [
+    "id",
+    "type",
+    "serviceId",
+    "date",
+    "exceptionType"
+  ],
+  "additionalProperties": false
+}

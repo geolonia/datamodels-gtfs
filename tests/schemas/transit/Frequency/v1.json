@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://datamodels.jp/schema/transit/Frequency/v1.1.0.json",
+  "title": "Frequency",
+  "description": "One row of frequencies.txt of a GTFS-JP feed (version 4.0): a trip that repeats at a fixed interval between a start and an end time, either without a fixed timetable or on a timetable built from the interval",
+  "x-version": "1.1.0",
+  "x-license-url": "https://datamodels.jp/LICENSE-CONTENT",
+  "x-model-tags": "transit, GTFS, GTFS-JP, frequency, headway, Japan",
+  "x-derived-from": "https://www.mlit.go.jp/commmmons/document/007/",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uri",
+      "description": "Entity id (URN)"
+    },
+    "type": {
+      "type": "string",
+      "const": "Frequency",
+      "description": "Entity type"
+    },
+    "@context": {
+      "description": "JSON-LD context of the entity, optional: a context URL or a list of context URLs",
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uri"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "minItems": 1
+        }
+      ]
+    },
+    "trip": {
+      "type": "string",
+      "format": "uri",
+      "description": "The trip that repeats (trip_id)",
+      "x-ngsi": {
+        "type": "Relationship",
+        "target": "https://datamodels.jp/ns/transit/Trip"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/trip"
+    },
+    "startTime": {
+      "type": "string",
+      "pattern": "^[0-9]{2}:[0-5][0-9]:[0-5][0-9]$",
+      "description": "Time the first trip at this interval leaves its first stop (start_time, HH:MM:SS, 24:00:00 or later allowed)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/startTime"
+    },
+    "endTime": {
+      "type": "string",
+      "pattern": "^[0-9]{2}:[0-5][0-9]:[0-5][0-9]$",
+      "description": "Time the service at this interval ends (end_time, HH:MM:SS); no trip leaves at this time",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/endTime"
+    },
+    "headwaySecs": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Interval between departures (headway_secs), in seconds",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/headwaySecs"
+    },
+    "exactTimes": {
+      "type": "integer",
+      "enum": [
+        0,
+        1
+      ],
+      "description": "Kind of service (exact_times): 0 frequency-based, without a fixed timetable; 1 on a timetable built from the interval",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/exactTimes"
+    }
+  },
+  "required": [
+    "id",
+    "type",
+    "trip",
+    "startTime",
+    "endTime",
+    "headwaySecs"
+  ],
+  "additionalProperties": false
+}

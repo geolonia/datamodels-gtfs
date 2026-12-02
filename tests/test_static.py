@@ -257,7 +257,8 @@ def test_cli_strict_exit_1(make_feed, tmp_path, capsys):
 def test_all_types_in_order(schemas):
     entities, problems = run(FIXTURES / "toei-bus", feed_key="8000020130001-toeibus")
     types = [e["type"] for e in entities]
-    assert types == ["FeedInfo", "Agency"] + ["Stop"] * 8 + ["Route"] * 3
+    assert types == (["FeedInfo", "Agency"] + ["Stop"] * 8 + ["Route"] * 3 + ["Calendar"] * 60
+                     + ["CalendarDate"] * 324 + ["Trip"] * 6)
     assert json.dumps(entities[0], ensure_ascii=False).startswith('{"id": "urn:ngsi-ld:FeedInfo:')
     assert {p.code for p in problems} == {"reading-missing"}
 

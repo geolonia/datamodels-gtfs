@@ -17,6 +17,7 @@ from ..translations import Translations
 INTEGER = re.compile(r"-?[0-9]{1,20}")
 DECIMAL = re.compile(r"-?[0-9]{1,20}(\.[0-9]{1,20})?")
 DATE = re.compile(r"[0-9]{8}")
+TIME = re.compile(r"([0-9]{1,2}):([0-5][0-9]):([0-5][0-9])")
 
 # Text formats the schemas check (format or pattern), checked at conversion so the problem has the
 # feed's file, line and column: name → (pattern for fullmatch, what it is in English, in Japanese).
@@ -174,6 +175,22 @@ class Context:
             self.problem(row, column, "not-date", f"{text!r} is not a date in the form YYYYMMDD",
                          f"{text!r} は YYYYMMDD の形の日付ではありません")
             return None
+
+    def time(self, row: Row, column: str) -> str | None:
+        """A GTFS time (H:MM:SS or HH:MM:SS, past 24:00:00 for trips after midnight) as HH:MM:SS.
+
+        The text stays a time of the service day, not a clock time (mapping/gtfs-jp-v4.yaml).
+        """
+        text = row.get(column)
+        if text is None:
+            return None
+        match = TIME.fullmatch(text)
+        if not match:
+            self.problem(row, column, "not-time", f"{text!r} is not a time in the form HH:MM:SS",
+                         f"{text!r} は HH:MM:SS の形の時刻ではありません")
+            return None
+        hours, minutes, seconds = match.groups()
+        return f"{int(hours):02d}:{minutes}:{seconds}"
 
     def text(self, row: Row, column: str, kind: str) -> str | None:
         """A text cell in one of the ``FORMATS``; a text not in that form is a problem and left out."""
