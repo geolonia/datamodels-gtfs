@@ -35,7 +35,7 @@ def refs(node) -> set[str]:
         ref = node.get("$ref")
         if isinstance(ref, str) and ref.startswith(BASE_URL):
             path = ref[len(BASE_URL):].split("#")[0]
-            if not REF_PATH.match(path) or ".." in path.split("/"):
+            if not REF_PATH.fullmatch(path) or ".." in path.split("/"):
                 raise SystemExit(f"refusing to copy {ref}: not a catalog schema path")
             found.add(path)
         for value in node.values():

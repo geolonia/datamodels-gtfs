@@ -279,6 +279,27 @@ def test_long_integer_is_a_problem_not_a_crash(make_feed):
     ]
 
 
+def test_integer_limits(make_feed):
+    path = make_feed({
+        "agency.txt": AGENCY,
+        "routes.txt": "route_id,agency_id,route_short_name,route_type,route_sort_order\n"
+        "R1,A1,1,3,2147483647\n" + "R2,A1,2,0000000003,00000000000000000001\n",
+    })
+    (r1, r2), problems = run(path, ["Route"])
+    assert r1["routeSortOrder"] == 2147483647
+    assert r2["routeType"] == 3 and r2["routeSortOrder"] == 1
+    assert len(problems) == 0
+
+
+def test_url_percent_encoding(make_feed):
+    path = make_feed({"agency.txt": AGENCY.replace("https://www.city.chiyoda.lg.jp/", "https://example.jp/%E5%8C%BA%20a")
+                      + "A2,二社目,https://example.jp/%ZZ,Asia/Tokyo,ja\n"})
+    (a1, a2), problems = run(path, ["Agency"])
+    assert a1["url"] == "https://example.jp/%E5%8C%BA%20a"
+    assert "url" not in a2
+    assert [(p.code, p.line, p.column) for p in problems] == [("bad-format", 3, "agency_url")]
+
+
 def test_bad_colours_are_reported_and_not_paired(make_feed):
     path = make_feed({
         "agency.txt": AGENCY,

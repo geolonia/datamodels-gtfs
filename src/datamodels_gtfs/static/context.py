@@ -12,20 +12,21 @@ from ..lang import normalize as normalize_lang
 from ..problems import Problem, Problems
 from ..translations import Translations
 
-# At most 9 digits: GTFS has no larger whole numbers, and int() refuses very long texts.
-INTEGER = re.compile(r"^-?[0-9]{1,9}$")
-DECIMAL = re.compile(r"^-?[0-9]{1,9}(\.[0-9]{1,20})?$")
-DATE = re.compile(r"^[0-9]{8}$")
+# Checked with fullmatch. At most 20 digits: enough for any GTFS number (leading zeros included),
+# and int() refuses very long texts.
+INTEGER = re.compile(r"-?[0-9]{1,20}")
+DECIMAL = re.compile(r"-?[0-9]{1,20}(\.[0-9]{1,20})?")
+DATE = re.compile(r"[0-9]{8}")
 
 # Text formats the schemas check (format or pattern), checked at conversion so the problem has the
-# feed's file, line and column: name → (pattern, what it is in English, in Japanese).
+# feed's file, line and column: name → (pattern for fullmatch, what it is in English, in Japanese).
 FORMATS = {
-    "uri": (re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:[^\s]+$"), "a URL", "URL"),
-    "email": (re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$"), "an email address", "メールアドレス"),
-    "colour": (re.compile(r"^[0-9A-Fa-f]{6}$"), "a colour of six hexadecimal digits", "16 進 6 桁の色"),
-    "timezone": (re.compile(r"^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$"), "a time zone such as Asia/Tokyo",
+    "uri": (re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:(?:[^\s%]|%[0-9A-Fa-f]{2})+"), "a URL", "URL"),
+    "email": (re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+"), "an email address", "メールアドレス"),
+    "colour": (re.compile(r"[0-9A-Fa-f]{6}"), "a colour of six hexadecimal digits", "16 進 6 桁の色"),
+    "timezone": (re.compile(r"[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*"), "a time zone such as Asia/Tokyo",
                  "Asia/Tokyo のようなタイムゾーン"),
-    "telephone": (re.compile(r"^0[0-9]{1,4}-[0-9]{1,4}-[0-9]{3,4}$"),
+    "telephone": (re.compile(r"0[0-9]{1,4}-[0-9]{1,4}-[0-9]{3,4}"),
                   "a telephone number such as 03-1234-5678 (GTFS-JP)", "03-1234-5678 のような電話番号（GTFS-JP）"),
 }
 
@@ -124,7 +125,7 @@ class Context:
         text = row.get(column)
         if text is None:
             return None
-        if not INTEGER.match(text):
+        if not INTEGER.fullmatch(text):
             self.problem(row, column, "not-integer", f"{text!r} is not a whole number",
                          f"{text!r} は整数ではありません")
             return None
@@ -145,7 +146,7 @@ class Context:
         text = row.get(column)
         if text is None:
             return None
-        if not DECIMAL.match(text):
+        if not DECIMAL.fullmatch(text):
             self.problem(row, column, "not-number", f"{text!r} is not a decimal number",
                          f"{text!r} は数値ではありません")
             return None
@@ -163,7 +164,7 @@ class Context:
         if text is None:
             return None
         try:
-            if not DATE.match(text):
+            if not DATE.fullmatch(text):
                 raise ValueError
             return datetime.date(int(text[:4]), int(text[4:6]), int(text[6:])).isoformat()
         except ValueError:
@@ -177,7 +178,7 @@ class Context:
         if text is None:
             return None
         pattern, what_en, what_ja = FORMATS[kind]
-        if not pattern.match(text):
+        if not pattern.fullmatch(text):
             self.problem(row, column, "bad-format", f"{text!r} is not {what_en}",
                          f"{text!r} は{what_ja}ではありません")
             return None

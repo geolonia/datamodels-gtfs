@@ -23,7 +23,7 @@ SCHEMA_PATH = "transit/{type}/v1.json"
 SCHEMA_URL = BASE_URL + SCHEMA_PATH
 ENV_DIR = "DATAMODELS_GTFS_SCHEMAS"
 TYPE_NAME = re.compile(r"^[A-Z][A-Za-z]*$")
-REF_PATH = re.compile(r"^[A-Za-z0-9_-]+(/[A-Za-z0-9_.-]+)*\.json$")
+REF_PATH = re.compile(r"[A-Za-z0-9_-]+(/[A-Za-z0-9_.-]+)*\.json")  # checked with fullmatch
 MAX_BYTES = 5_000_000  # far more than any schema of the catalog
 NGSI_TYPES = ("Property", "Relationship", "LanguageProperty", "GeoProperty", "JsonProperty", "VocabProperty")
 
@@ -100,7 +100,7 @@ class SchemaStore:
         from referencing.exceptions import NoSuchResource
 
         path = uri[len(BASE_URL):] if uri.startswith(BASE_URL) else None
-        if path is None or not REF_PATH.match(path) or ".." in path.split("/"):
+        if path is None or not REF_PATH.fullmatch(path) or ".." in path.split("/"):
             raise NoSuchResource(ref=uri)
         document = self.document(path)
         if document is None:

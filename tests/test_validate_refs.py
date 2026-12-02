@@ -32,11 +32,22 @@ def test_ref_read_from_the_same_folder(schemas):
     BASE_URL + "common/../transit/Stop/v1.json",
     BASE_URL + "common/Geometry/v1.0.0.json?x=1",
     BASE_URL + "common/Geometry/v1.0.0.json\n",
-    BASE_URL + "common/Nope/v1.json",
+    BASE_URL + "common/Geometry/v1.0.0.json#/x",
 ])
-def test_refs_outside_the_catalog_are_refused(schemas, uri):
+def test_refs_outside_the_catalog_are_refused_before_reading(uri):
+    store = SchemaStore(SCHEMAS)
+
+    def never(path):
+        raise AssertionError(f"{path!r} passed the guard")
+
+    store.document = never
     with pytest.raises(NoSuchResource):
-        schemas._retrieve(uri)
+        store._retrieve(uri)
+
+
+def test_missing_catalog_document(schemas):
+    with pytest.raises(NoSuchResource):
+        schemas._retrieve(BASE_URL + "common/Nope/v1.json")
 
 
 def test_missing_ref_is_a_tool_error(tmp_path):
