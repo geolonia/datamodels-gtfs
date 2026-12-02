@@ -18,8 +18,8 @@ KINDS = {"serviceId": "Property", **{day: "Property" for day in DAYS}, "startDat
 def convert(ctx: Context) -> Iterator[dict]:
     # calendar.txt is conditionally required: a feed may give every service day in calendar_dates.txt.
     if not ctx.feed.has(FILE):
-        if not ctx.feed.has("calendar_dates.txt"):
-            ctx.problems.add(_neither())
+        if not ctx.feed.has("calendar_dates.txt") and ctx.once("no-calendar"):
+            ctx.problems.add(neither())
         return
     seen: dict[str, int] = {}
     for row in ctx.feed.rows(FILE, ctx.problems):
@@ -48,7 +48,7 @@ def convert(ctx: Context) -> Iterator[dict]:
         yield ordered(entity, KINDS)
 
 
-def _neither():
+def neither():
     from ..problems import Problem
 
     return Problem("file-missing", "the feed has neither calendar.txt nor calendar_dates.txt; one is required",

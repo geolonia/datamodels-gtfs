@@ -214,3 +214,83 @@ def test_frequency_problems(make_feed):
         ("not-time", "frequencies.txt", 5, "start_time"),
         ("required-missing", "frequencies.txt", 6, "end_time"),
     ]
+
+
+# From the self-review
+
+def test_frequency_windows(make_feed):
+    path = make_feed({
+        "trips.txt": TRIP_HEADER + "R1,平日,T1,水道橋駅,1,,\n" + "R1,平日,T2,水道橋駅,1,,\n",
+        "frequencies.txt": FREQ_HEADER
+        + "T1,08:00:00,10:00:00,600,\n"     # 2
+        + "T1,09:00:00,11:00:00,600,\n"     # 3: overlaps line 2
+        + "T1,11:00:00,12:00:00,600,\n"     # 4: starts where line 3 ends: no overlap
+        + "T2,08:00:00,20:00:00,3600,1\n"   # 5: a trip would leave at end_time
+        + "T2,20:00:01,20:00:01,3600,1\n"   # 6: end equals start
+        + "T2,24:00:00,24:59:59,3600,1\n"   # 7: after midnight, fine
+        + "T2,100:00:00,101:00:00,60,\n",   # 8: hours past 99
+    })
+    entities, problems = run(path, ["Frequency"])
+    assert len(entities) == 6
+    assert [(p.code, p.line, p.column, p.level) for p in problems] == [
+        ("out-of-range", 3, "start_time", "error"),
+        ("frequency-end-on-departure", 5, "end_time", "warning"),
+        ("out-of-range", 6, "end_time", "error"),
+        ("not-time", 8, "start_time", "error"),
+    ]
+    assert "hours 0 to 99" in problems.items[-1].en
+
+
+def test_missing_files_are_reported_once(make_feed):
+    trips = TRIP_HEADER + "".join(f"R1,平日,T{i},水道橋駅,1,S1,\n" for i in range(50))
+    path = make_feed({"agency.txt": AGENCY, "routes.txt": ROUTES, "trips.txt": trips})
+    entities, problems = run(path, ["Calendar", "Trip"])
+    assert len(entities) == 50
+    assert all(e["shape"] == f"urn:ngsi-ld:Shape:{KEY}:S1" for e in entities)  # still written
+    assert [(p.code, p.file, p.column) for p in problems] == [
+        ("file-missing", "calendar.txt", None),
+        ("ref-missing", "trips.txt", "shape_id"),
+    ]
+    assert "shapes.txt" in problems.items[1].en
+
+
+def test_service_in_calendar_dates_only(make_feed):
+    path = make_feed({
+        "agency.txt": AGENCY, "routes.txt": ROUTES,
+        "calendar_dates.txt": "service_id,date,exception_type\n臨時,20260815,1\n",
+        "trips.txt": TRIP_HEADER + "R1,臨時,T1,水道橋駅,1,,\n" + "R1,平日,T2,水道橋駅,1,,\n",
+    })
+    _, problems = run(path, ["Trip"])
+    assert [(p.code, p.line, p.column) for p in problems] == [("ref-missing", 3, "service_id")]
+
+
+def test_continuous_stopping_needs_a_shape(make_feed):
+    path = make_feed({
+        "agency.txt": AGENCY, "calendar.txt": CALENDAR_HEADER + WEEKDAY,
+        "routes.txt": "route_id,agency_id,route_short_name,route_type,continuous_pickup,continuous_drop_off\n"
+        "D,A1,1,3,,3\nN,A1,2,3,1,1\nE,A1,3,3,,\n",
+        "trips.txt": TRIP_HEADER + "D,平日,T1,,,,\n" + "N,平日,T2,,,,\n" + "E,平日,T3,,,,\n",
+    })
+    _, problems = run(path, ["Trip"])
+    assert [(p.code, p.line, p.column) for p in problems] == [("required-missing", 2, "shape_id")]
+
+
+def test_every_trip_field(make_feed, schemas):
+    path = make_feed({
+        "agency.txt": AGENCY, "routes.txt": ROUTES, "calendar.txt": CALENDAR_HEADER + WEEKDAY,
+        "trips.txt": "route_id,service_id,trip_id,trip_headsign,trip_short_name,direction_id,block_id,"
+        "wheelchair_accessible,bikes_allowed,cars_allowed,jp_trip_desc,jp_trip_desc_symbol,jp_pattern_id\n"
+        "R1,平日,T1,箱根湯本,はこね１号,1,B7,1,2,0,土曜運休,▲,P3\n",
+    })
+    (kv,), problems = run(path, ["Trip"])
+    assert kv == {
+        "id": f"urn:ngsi-ld:Trip:{KEY}:T1", "type": "Trip", "tripId": "T1",
+        "route": f"urn:ngsi-ld:Route:{KEY}:R1", "serviceId": "平日",
+        "tripHeadsign": {"languageMap": {"ja": "箱根湯本"}},
+        "tripShortName": {"languageMap": {"ja": "はこね１号"}},
+        "directionId": 1, "blockId": "B7",
+        "wheelchairAccessible": 1, "bikesAllowed": 2, "carsAllowed": 0,
+        "jpTripDesc": {"languageMap": {"ja": "土曜運休"}}, "jpTripDescSymbol": "▲", "jpPatternId": "P3",
+    }
+    assert len(problems) == 0
+    assert errors(kv, schemas) == []

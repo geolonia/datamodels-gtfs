@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 from ..ngsi import language_property, ordered
+from .calendar import neither
 from .context import Context
 
 TYPE = "Trip"
@@ -47,6 +48,9 @@ def convert(ctx: Context) -> Iterator[dict]:
     if not ctx.feed.has(FILE):
         ctx.missing_file(FILE)
         return
+    has_calendar = ctx.feed.has("calendar.txt") or ctx.feed.has("calendar_dates.txt")
+    if not has_calendar and ctx.once("no-calendar"):
+        ctx.problems.add(neither())  # once for the feed, not for each trip
     services = ctx.table_ids("calendar.txt", "service_id") | ctx.table_ids("calendar_dates.txt", "service_id")
     continuous = _continuous_routes(ctx)
     seen: dict[str, int] = {}
@@ -66,7 +70,7 @@ def convert(ctx: Context) -> Iterator[dict]:
         service_id = row.get("service_id")
         if service_id is not None:
             entity["serviceId"] = service_id
-            if service_id not in services:
+            if has_calendar and service_id not in services:
                 ctx.problem(row, "service_id", "ref-missing",
                             f"service_id {service_id!r} is in neither calendar.txt nor calendar_dates.txt",
                             f"service_id {service_id!r} は calendar.txt にも calendar_dates.txt にもありません")
