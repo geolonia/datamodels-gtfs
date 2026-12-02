@@ -16,6 +16,11 @@ def language_property(language_map: dict[str, str]) -> dict:
     return {"languageMap": language_map}
 
 
+def ordered(entity: dict, kinds: dict[str, str]) -> dict:
+    """The attributes in the schema's order, so the output reads like the catalog's examples."""
+    return {k: entity[k] for k in ("id", "type", *kinds) if k in entity}
+
+
 def normalize(entity: dict, kinds: dict[str, str]) -> dict:
     """The normalized form of a key-values entity; ``kinds`` gives each attribute's NGSI-LD type."""
     out: dict = {"@context": CONTEXT, "id": entity["id"], "type": entity["type"]}

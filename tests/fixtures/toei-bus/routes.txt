@@ -1,0 +1,4 @@
+route_id,agency_id,route_short_name,route_long_name,route_desc,route_type,route_url,route_color,route_text_color,jp_parent_route_id
+002,8000020130001,波０１（ＮＭ０１）,,,3,https://tobus.jp/blsys/navi?VCD=cresultapr&ECD=rsirslt&LCD=&RTMCD=2,F1B34E,350800,
+003,8000020130001,市０１,,,3,https://tobus.jp/blsys/navi?VCD=cresultapr&ECD=rsirslt&LCD=&RTMCD=3,B779B7,FAF6FB,
+006,8000020130001,都０１（Ｔ０１）,,,3,https://tobus.jp/blsys/navi?VCD=cresultapr&ECD=rsirslt&LCD=&RTMCD=6,00A9E8,FFFFFF,

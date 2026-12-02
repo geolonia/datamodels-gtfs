@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import datetime
+import re
 from dataclasses import dataclass, field
 
 from ..feed import Feed, Row
@@ -9,6 +11,9 @@ from ..ids import check_feed_key, entity_id
 from ..lang import normalize as normalize_lang
 from ..problems import Problem, Problems
 from ..translations import Translations
+
+INTEGER = re.compile(r"^-?[0-9]+$")
+DECIMAL = re.compile(r"^-?[0-9]+(\.[0-9]+)?$")
 
 
 @dataclass
@@ -18,11 +23,14 @@ class Context:
     problems: Problems = field(default_factory=Problems)
     translations: Translations | None = None
     language: str = "ja"
+    strict: bool = False
     converted_tables: set[str] = field(default_factory=set)
+    _ids: dict[tuple[str, str], set[str]] = field(default_factory=dict)
 
     @classmethod
-    def open(cls, feed: Feed, feed_key: str, problems: Problems | None = None) -> Context:
+    def open(cls, feed: Feed, feed_key: str, problems: Problems | None = None, strict: bool = False) -> Context:
         ctx = cls(feed, check_feed_key(feed_key), problems if problems is not None else Problems())
+        ctx.strict = strict
         ctx.translations = Translations.load(feed, ctx.problems)
         ctx.language = ctx._feed_language()
         return ctx
@@ -73,27 +81,103 @@ class Context:
         seen[key] = row.line
         return True
 
+    def default(self, row: Row, column: str, value, why_en: str, why_ja: str):
+        """``value`` for an empty ``column`` that GTFS-JP requires but the international reference defaults.
+
+        Lenient (the default): the value is filled in, with a warning. With
+        ``strict``: nothing is filled and the empty column is an error, as GTFS-JP
+        requires it (maintainer decision on #1, 2026-12-03).
+        """
+        if self.strict:
+            self.problem(row, column, "required-missing",
+                         f"{column} is required by GTFS-JP but empty or missing ({why_en})",
+                         f"{column} は GTFS-JP では必須ですが、空か、ありません（{why_ja}）")
+            return None
+        self.problem(row, column, "default-filled",
+                     f"{column} is empty; {value!r} is used, as the international GTFS reference says "
+                     f"({why_en}); GTFS-JP requires the value",
+                     f"{column} が空のため、国際仕様のとおり {value!r} を使います（{why_ja}）。"
+                     "GTFS-JP では必須です", level="warning")
+        return value
+
     def missing_file(self, name: str) -> None:
         self.problems.add(Problem("file-missing", f"{name} is required but not in the feed",
                                   f"{name} は必須ですが、フィードにありません", file=name))
 
-    def integer(self, row: Row, column: str, allowed: tuple[int, ...] | None = None) -> int | None:
+    def integer(self, row: Row, column: str, allowed: tuple[int, ...] | None = None,
+                minimum: int | None = None) -> int | None:
         """An integer cell; a text that is not one, or not one of ``allowed``, is a problem."""
         text = row.get(column)
         if text is None:
             return None
-        try:
-            value = int(text)
-        except ValueError:
+        if not INTEGER.match(text):
             self.problem(row, column, "not-integer", f"{text!r} is not a whole number",
                          f"{text!r} は整数ではありません")
             return None
+        value = int(text)
         if allowed is not None and value not in allowed:
             listed = ", ".join(str(a) for a in allowed)
             self.problem(row, column, "not-allowed", f"{value} is not one of {listed}",
                          f"{value} は {listed} のどれでもありません")
             return None
+        if minimum is not None and value < minimum:
+            self.problem(row, column, "not-allowed", f"{value} is less than {minimum}",
+                         f"{value} は {minimum} より小さい値です")
+            return None
         return value
+
+    def number(self, row: Row, column: str, low: float, high: float) -> float | None:
+        """A decimal number cell between ``low`` and ``high``; anything else is a problem."""
+        text = row.get(column)
+        if text is None:
+            return None
+        if not DECIMAL.match(text):
+            self.problem(row, column, "not-number", f"{text!r} is not a decimal number",
+                         f"{text!r} は数値ではありません")
+            return None
+        value = float(text)
+        if not low <= value <= high:
+            self.problem(row, column, "out-of-range", f"{text} is not between {low:g} and {high:g}",
+                         f"{text} は {low:g} から {high:g} の範囲にありません")
+            return None
+        return value
+
+    def date(self, row: Row, column: str) -> str | None:
+        """A GTFS date (YYYYMMDD) as YYYY-MM-DD; a text that is not a real day is a problem
+        (datamodels-toolkit#175)."""
+        text = row.get(column)
+        if text is None:
+            return None
+        try:
+            if not re.fullmatch(r"\d{8}", text):
+                raise ValueError
+            return datetime.date(int(text[:4]), int(text[4:6]), int(text[6:])).isoformat()
+        except ValueError:
+            self.problem(row, column, "not-date", f"{text!r} is not a date in the form YYYYMMDD",
+                         f"{text!r} は YYYYMMDD の形の日付ではありません")
+            return None
+
+    def table_ids(self, file: str, column: str) -> set[str]:
+        """Every value of ``column`` in ``file`` (read once), to check references against."""
+        key = (file, column)
+        if key not in self._ids:
+            self._ids[key] = {row[column] for row in self.feed.rows(file) if column in row}
+        return self._ids[key]
+
+    def ref(self, row: Row, column: str, entity_type: str, file: str, id_column: str) -> str | None:
+        """The id of the entity that ``column`` refers to (datamodels-toolkit#176).
+
+        A value with no row in ``file`` is reported; the Relationship is still
+        written, so the reference can be seen and fixed.
+        """
+        value = row.get(column)
+        if value is None:
+            return None
+        if value not in self.table_ids(file, id_column):
+            self.problem(row, column, "ref-missing",
+                         f"{column} {value!r} is not a {id_column} in {file}",
+                         f"{column} {value!r} は {file} の {id_column} にありません")
+        return self.id(entity_type, value)
 
     def finish(self) -> None:
         """Report what can only be known after every table is converted."""

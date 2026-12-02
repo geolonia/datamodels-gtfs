@@ -43,6 +43,10 @@ def _parser() -> argparse.ArgumentParser:
     s.add_argument("--type", action="append", choices=TYPES, dest="types",
                    help="convert only this type (repeatable) / この型だけを変換（複数可）")
     s.add_argument("--normalized", action="store_true", help="normalized form / 正規化形式で出力")
+    s.add_argument("--strict", action="store_true",
+                   help="GTFS-JP level: do not fill international defaults (empty location_type, route colours, "
+                   "the only agency); report them as errors / "
+                   "GTFS-JP の水準で検査し、国際仕様の既定値を補わずエラーにする")
     s.add_argument("-o", "--output", help="JSON Lines file (default: standard output) / 出力ファイル")
     s.add_argument("--problems-json", help="also write the problems as JSON / 問題を JSON でも書く")
 
@@ -91,7 +95,7 @@ def _static(args) -> int:
             out_dir = os.path.dirname(os.path.abspath(args.output)) if args.output else None
             fd, tmp = tempfile.mkstemp(prefix=".datamodels-gtfs-", suffix=".jsonl", dir=out_dir)
             with os.fdopen(fd, "w", encoding="utf-8") as stream:
-                for entity in convert(feed, args.feed_key, args.types, args.normalized, problems):
+                for entity in convert(feed, args.feed_key, args.types, args.normalized, problems, args.strict):
                     stream.write(json.dumps(entity, ensure_ascii=False) + "\n")
                     count += 1
         if args.output:

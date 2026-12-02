@@ -17,15 +17,30 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
 from datamodels_gtfs.static import TYPES  # noqa: E402
-from datamodels_gtfs.validate import SCHEMA_URL  # noqa: E402
+from datamodels_gtfs.validate import BASE_URL, SCHEMA_PATH  # noqa: E402
 
-DEST = ROOT / "tests" / "schemas" / "transit"
+DEST = ROOT / "tests" / "schemas"
 
 
-def fetch(entity_type: str) -> dict:
-    req = urllib.request.Request(SCHEMA_URL.format(type=entity_type), headers={"User-Agent": "datamodels-gtfs"})
+def fetch(path: str) -> dict:
+    req = urllib.request.Request(BASE_URL + path, headers={"User-Agent": "datamodels-gtfs"})
     with urllib.request.urlopen(req, timeout=30) as resp:  # noqa: S310
         return json.load(resp)
+
+
+def refs(node) -> set[str]:
+    """The paths of the catalog documents that ``node`` refers to with ``$ref``."""
+    found = set()
+    if isinstance(node, dict):
+        ref = node.get("$ref")
+        if isinstance(ref, str) and ref.startswith(BASE_URL):
+            found.add(ref[len(BASE_URL):].split("#")[0])
+        for value in node.values():
+            found |= refs(value)
+    elif isinstance(node, list):
+        for value in node:
+            found |= refs(value)
+    return found
 
 
 def main() -> int:
@@ -33,17 +48,24 @@ def main() -> int:
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args()
     stale = []
-    for t in TYPES:
+    todo = [SCHEMA_PATH.format(type=t) for t in TYPES]
+    done: set[str] = set()
+    while todo:
+        name = todo.pop(0)
+        if name in done:
+            continue
+        done.add(name)
         try:
-            published = fetch(t)
+            published = fetch(name)
         except (urllib.error.URLError, TimeoutError) as e:
-            print(f"cannot read the schema of {t} from datamodels.jp: {e}", file=sys.stderr)
+            print(f"cannot read {BASE_URL + name}: {e}", file=sys.stderr)
             return 2
-        path = DEST / t / "v1.json"
+        todo.extend(sorted(refs(published) - done))
+        path = DEST / name
         if args.check:
             local = json.loads(path.read_text("utf-8")) if path.exists() else None
             if local != published:
-                stale.append(t)
+                stale.append(name)
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(published, ensure_ascii=False, indent=2) + "\n", "utf-8")
