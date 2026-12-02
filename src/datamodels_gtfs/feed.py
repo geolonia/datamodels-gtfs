@@ -96,7 +96,9 @@ class Feed:
                 for values in reader:
                     start, line = line + 1, reader.line_num
                     if any("\x00" in v for v in values):
-                        raise csv.Error("line contains NUL")
+                        # Python 3.10 refuses NUL in csv itself; later versions pass it through.
+                        raise FeedError(name, start, "broken CSV: line contains NUL",
+                                        "CSV として読めません：NUL 文字があります")
                     if not any(v.strip() for v in values):
                         continue
                     if len(values) != len(header) and problems is not None:
