@@ -10,7 +10,7 @@ FEED_KEY = re.compile(r"^[A-Za-z0-9._~-]+$")
 
 
 def check_feed_key(feed_key: str) -> str:
-    if not FEED_KEY.match(feed_key or ""):
+    if not FEED_KEY.fullmatch(feed_key or ""):
         raise ValueError(
             f"feed key {feed_key!r} must be ASCII letters, digits and . _ ~ - "
             "(such as 8000020130001-toeibus: corporate number, a hyphen and a feed name)"

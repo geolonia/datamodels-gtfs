@@ -66,25 +66,24 @@ class SchemaStore:
 
 
 def key_values(entity: dict) -> dict:
-    """The plain key-values form the schemas describe, from key-values or normalized input."""
-    normalized = "@context" in entity or any(
-        isinstance(v, dict) and v.get("type") in NGSI_TYPES for v in entity.values()
-    )
-    if not normalized:
-        return unwrap(entity)
+    """The plain key-values form the schemas describe, from key-values or normalized input.
+
+    Each attribute is read on its own: a normalized attribute (``type`` of an
+    NGSI-LD attribute type) gives its value, object or map, and a key-values
+    wrapper (``languageMap``, ``json``, ``vocab``) its content. ``@context`` is
+    kept, since the schemas check it too.
+    """
     out = {}
     for name, value in entity.items():
-        if name == "@context":
-            continue
-        if isinstance(value, dict) and "type" in value and name not in ("id", "type"):
-            for member in ("value", "object", "languageMap", "json", "vocab"):
-                if member in value:
-                    out[name] = value[member]
-                    break
+        if name not in ("id", "type", "@context") and isinstance(value, dict):
+            if value.get("type") in NGSI_TYPES:
+                for member in ("value", "object", "languageMap", "json", "vocab"):
+                    if member in value:
+                        value = value[member]
+                        break
             else:
-                out[name] = value
-        else:
-            out[name] = value
+                value = unwrap({name: value})[name]
+        out[name] = value
     return out
 
 

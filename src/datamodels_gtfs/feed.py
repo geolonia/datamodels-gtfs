@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import csv
-import io
 import zipfile
 from collections.abc import Iterator
 from pathlib import Path
@@ -85,14 +84,31 @@ class Feed:
         """
         if name not in self._names:
             return
-        line = 1
+        line = 0  # last line of the last complete record; CSV errors are reported on line + 1
+
+        def decoded(raw):
+            # Line by line, so an invalid byte is reported on its own line.
+            for number, data in enumerate(raw, 1):
+                try:
+                    yield data.decode("utf-8-sig" if number == 1 else "utf-8")
+                except UnicodeDecodeError as e:
+                    raise FeedError(
+                        name, number, f"not UTF-8 ({e.reason} at byte {e.start + 1} of the line); "
+                        "GTFS files must be UTF-8",
+                        f"UTF-8 ではありません（この行の {e.start + 1} バイト目）。GTFS のファイルは UTF-8 です",
+                    ) from e
+
         try:
-            with self._open(name) as raw, io.TextIOWrapper(raw, encoding="utf-8-sig", newline="") as text:
-                reader = csv.reader(text)
+            with self._open(name) as raw:
+                reader = csv.reader(decoded(raw), strict=True)
                 try:
                     header = [h.strip() for h in next(reader)]
                 except StopIteration:
                     return
+                line = reader.line_num
+                if any("\x00" in h for h in header):
+                    raise FeedError(name, 1, "broken CSV: the header contains NUL",
+                                    "CSV として読めません：見出しに NUL 文字があります")
                 for values in reader:
                     start, line = line + 1, reader.line_num
                     if any("\x00" in v for v in values):
@@ -115,9 +131,6 @@ class Feed:
                         if v != "":
                             cells[col] = v
                     yield Row(cells, name, start)
-        except UnicodeDecodeError as e:
-            raise FeedError(name, line + 1, f"not UTF-8 ({e.reason} at byte {e.start}); GTFS files must be UTF-8",
-                            f"UTF-8 ではありません（{e.start} バイト目）。GTFS のファイルは UTF-8 です") from e
         except csv.Error as e:
             raise FeedError(name, line + 1, f"broken CSV: {e}", f"CSV として読めません：{e}") from e
         except (zipfile.BadZipFile, OSError, EOFError) as e:
@@ -125,5 +138,9 @@ class Feed:
 
     def _open(self, name: str):
         if self._zip is not None:
-            return self._zip.open(self._names[name])
+            info = self._zip.getinfo(self._names[name])
+            if info.flag_bits & 0x1:
+                raise FeedError(name, None, "the file is encrypted in the zip; GTFS feeds must not be",
+                                "zip の中でファイルが暗号化されています。GTFS のフィードは暗号化しません")
+            return self._zip.open(info)
         return open(self._names[name], "rb")

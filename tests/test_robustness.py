@@ -147,3 +147,82 @@ def test_cli_validate_bad_lines(tmp_path, capsys, line, words):
     f.write_text(line + "\n")
     assert main(["--lang", "en", "validate", str(f), "--schemas", str(SCHEMAS)]) == 1
     assert words in capsys.readouterr().err
+
+
+# CodeRabbit on #2
+
+
+def test_unclosed_quote_is_an_error(tmp_path):
+    folder = tmp_path / "feed"
+    folder.mkdir()
+    (folder / "agency.txt").write_text(
+        AGENCY_HEADER + 'A1,X,https://example.jp/,Asia/Tokyo,ja,"123,,\n' + KAZAGURUMA, encoding="utf-8")
+    with pytest.raises(FeedError, match="broken CSV"):
+        run(folder)
+
+
+def test_nul_in_header(tmp_path):
+    folder = tmp_path / "feed"
+    folder.mkdir()
+    (folder / "agency.txt").write_bytes(b"agency_id,agency_phone\x00\nA1,03-1234-5678\n")
+    with pytest.raises(FeedError) as info:
+        run(folder)
+    assert info.value.problem.line == 1
+
+
+def test_encrypted_zip_member(tmp_path):
+    path = tmp_path / "feed.zip"
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("agency.txt", AGENCY_HEADER + KAZAGURUMA)
+    data = bytearray(path.read_bytes())
+    # set the "encrypted" flag in the local header and the central directory entry
+    for sig in (b"PK\x03\x04", b"PK\x01\x02"):
+        i = data.find(sig)
+        off = i + (6 if sig == b"PK\x03\x04" else 8)
+        data[off] |= 0x1
+    path.write_bytes(bytes(data))
+    with pytest.raises(FeedError, match="encrypted"):
+        run(path)
+
+
+def test_feed_key_with_trailing_newline(make_feed):
+    path = make_feed({"agency.txt": AGENCY_HEADER + KAZAGURUMA})
+    with pytest.raises(ValueError, match="feed key"):
+        with Feed(path) as feed:
+            list(convert(feed, "k\n", ["Agency"]))
+
+
+def test_cli_stdout_gets_nothing_when_a_file_is_unreadable(tmp_path, capsys):
+    folder = tmp_path / "feed"
+    folder.mkdir()
+    # the first agency converts before the bad line is read
+    (folder / "agency.txt").write_bytes(
+        (AGENCY_HEADER + KAZAGURUMA).encode() + b"A2,a\x00b,https://example.jp/,Asia/Tokyo,ja,,,\n")
+    assert main(["--lang", "en", "static", str(folder), "--feed-key", "k"]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "feed-unreadable" in captured.err
+
+
+def test_cli_validate_unreadable_input(tmp_path, capsys):
+    f = tmp_path / "in.jsonl"
+    f.write_bytes(b'{"id": "x"}\n\xff\xfe\n')
+    assert main(["--lang", "en", "validate", str(f), "--schemas", str(SCHEMAS)]) == 2
+    assert "cannot read the input" in capsys.readouterr().err
+
+
+def test_validate_key_values_with_context_and_bad_context(schemas):
+    entity = {
+        "id": "urn:ngsi-ld:Agency:k:A1", "type": "Agency", "agencyId": "A1",
+        "label": {"languageMap": {"ja": "東京都交通局"}}, "url": "https://example.jp/",
+        "agencyTimezone": "Asia/Tokyo", "agencyLang": "ja",
+        "@context": "https://datamodels.jp/context/transit/v1.jsonld",
+    }
+    assert errors(entity, schemas) == []
+    from datamodels_gtfs.ngsi import normalize
+    from datamodels_gtfs.static.agency import KINDS
+
+    norm = normalize({k: v for k, v in entity.items() if k != "@context"}, KINDS)
+    assert errors(norm, schemas) == []
+    norm["@context"] = 123
+    assert any(e.startswith("@context:") for e in errors(norm, schemas))

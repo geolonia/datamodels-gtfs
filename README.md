@@ -44,8 +44,11 @@ datamodels-gtfs validate entities.jsonl
 - Names are LanguageProperty values: the field's text in the feed language, plus its readings
   (`ja-Hrkt`) and translations from `translations.txt`.
 - Problems go to standard error with file, line and column, in English or Japanese (`--lang`, or
-  from `LANG`); `--problems-json` also writes them as JSON. The exit code is 1 when there is an error.
-- `validate` checks each entity against `https://datamodels.jp/schema/transit/<Type>/v1.json`.
+  from `LANG`); `--problems-json` also writes them as JSON. Exit codes: 0 when there are no errors
+  (warnings only), 1 when the feed has errors (the entities are still written), 2 when the tool
+  cannot run (no such feed, a bad `--feed-key`, a file that cannot be read); then nothing is written.
+- `validate` checks each entity against `https://datamodels.jp/schema/transit/<Type>/v1.json`:
+  exit 1 when an entity does not match, 2 when the input or a schema cannot be read.
 
 日本語：
 
@@ -56,8 +59,11 @@ datamodels-gtfs validate entities.jsonl
 - 名前は LanguageProperty です。フィードの言語の値に、`translations.txt` の読み（`ja-Hrkt`）と
   翻訳を加えます。
 - 問題は標準エラーに、ファイル、行、列とともに英語か日本語で出ます（`--lang`、または `LANG`
-  から）。`--problems-json` で JSON にも書きます。エラーがあれば終了コードは 1 です。
+  から）。`--problems-json` で JSON にも書きます。終了コードは、エラーが無ければ（警告だけなら）0、
+  フィードにエラーがあれば 1（エンティティは書きます）、ツールが動けないとき（フィードが無い、
+  `--feed-key` が正しくない、読めないファイルがある）は 2 で、このときは何も書きません。
 - `validate` は、各エンティティを `https://datamodels.jp/schema/transit/<型>/v1.json` で検証します。
+  合わないエンティティがあれば 1、入力やスキーマを読めなければ 2 で終わります。
 
 ## Develop / 開発
 

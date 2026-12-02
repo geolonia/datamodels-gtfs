@@ -5,9 +5,9 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import sys
 import tempfile
-from contextlib import nullcontext
 
 from . import __version__
 from .feed import Feed, FeedError
@@ -85,20 +85,22 @@ def _static(args) -> int:
     status = 0
     try:
         with feed:
-            if args.output:
-                # Written next to the output and renamed at the end, so a failed run leaves no half file.
-                fd, tmp = tempfile.mkstemp(prefix=".datamodels-gtfs-", suffix=".jsonl",
-                                           dir=os.path.dirname(os.path.abspath(args.output)))
-                out = os.fdopen(fd, "w", encoding="utf-8")
-            else:
-                out = nullcontext(sys.stdout)
-            with out as stream:
+            # Entities go to a temporary file first (next to the output, or in the temp folder for
+            # standard output) and are moved or copied only when the run succeeds, so a feed that
+            # cannot be read leaves no partial JSON Lines behind.
+            out_dir = os.path.dirname(os.path.abspath(args.output)) if args.output else None
+            fd, tmp = tempfile.mkstemp(prefix=".datamodels-gtfs-", suffix=".jsonl", dir=out_dir)
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
                 for entity in convert(feed, args.feed_key, args.types, args.normalized, problems):
                     stream.write(json.dumps(entity, ensure_ascii=False) + "\n")
                     count += 1
-        if tmp:
+        if args.output:
             os.replace(tmp, args.output)
             tmp = None
+        else:
+            with open(tmp, encoding="utf-8") as f:
+                shutil.copyfileobj(f, sys.stdout)
+            sys.stdout.flush()
         status = 1 if problems.errors else 0
     except FeedError as e:
         problems.add(e.problem)
@@ -140,6 +142,9 @@ def _validate(args) -> int:
                         print(f"{args.input}:{line_no} {eid}: {msg}", file=sys.stderr)
     except ToolError as e:
         print(e, file=sys.stderr)
+        return 2
+    except (UnicodeError, OSError) as e:
+        print(f"{args.input}: cannot read the input: {e}", file=sys.stderr)
         return 2
     if args.lang == "ja":
         print(f"{total} 件中 {bad} 件がスキーマに合いません", file=sys.stderr)
