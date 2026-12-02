@@ -226,3 +226,11 @@ def test_validate_key_values_with_context_and_bad_context(schemas):
     assert errors(norm, schemas) == []
     norm["@context"] = 123
     assert any(e.startswith("@context:") for e in errors(norm, schemas))
+
+
+def test_cli_output_folder_missing(make_feed, tmp_path, capsys):
+    path = make_feed({"agency.txt": AGENCY_HEADER + KAZAGURUMA})
+    out = tmp_path / "missing" / "out.jsonl"
+    assert main(["--lang", "en", "static", str(path), "--feed-key", "k", "-o", str(out)]) == 2
+    assert "cannot write the output" in capsys.readouterr().err
+    assert not out.parent.exists()

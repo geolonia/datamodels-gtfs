@@ -105,6 +105,10 @@ def _static(args) -> int:
     except FeedError as e:
         problems.add(e.problem)
         status = 2
+    except OSError as e:
+        # The output cannot be written (no such folder, no permission, disk full).
+        print(f"cannot write the output: {e}", file=sys.stderr)
+        status = 2
     finally:
         if tmp and os.path.exists(tmp):
             os.unlink(tmp)

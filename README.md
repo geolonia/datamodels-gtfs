@@ -1,12 +1,14 @@
 # datamodels-gtfs
 
 Convert GTFS-JP feeds into the entities of the [datamodels.jp](https://datamodels.jp) `transit`
-subject (NGSI-LD, key-values or normalized), and check GTFS Realtime feeds against the
-GTFS-JP v4.0 Part 2 rules that a JSON Schema cannot check.
+subject (NGSI-LD, key-values or normalized). Planned next: GTFS Realtime conversion, and checks
+of GTFS Realtime feeds against the GTFS-JP v4.0 Part 2 rules that a JSON Schema cannot check
+(not implemented yet).
 
 GTFS-JP のフィードを [datamodels.jp](https://datamodels.jp) の `transit` 分野のエンティティ
-（NGSI-LD、キー・バリュー形式と正規化形式）に変換し、GTFS Realtime のフィードを、JSON Schema
-では確かめられない GTFS-JP 第4.0版 第2部の規則で検査するツールです。
+（NGSI-LD、キー・バリュー形式と正規化形式）に変換するツールです。GTFS Realtime の変換と、
+JSON Schema では確かめられない GTFS-JP 第4.0版 第2部の規則による GTFS Realtime フィードの検査は、
+これから作ります（まだありません）。
 
 > **Status: early development.** Only `agency.txt` → Agency is converted so far. The plan and the
 > order of the next types are in [#1](https://github.com/geolonia/datamodels-gtfs/issues/1).
