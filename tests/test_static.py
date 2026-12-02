@@ -293,11 +293,16 @@ def test_integer_limits(make_feed):
 
 def test_url_percent_encoding(make_feed):
     path = make_feed({"agency.txt": AGENCY.replace("https://www.city.chiyoda.lg.jp/", "https://example.jp/%E5%8C%BA%20a")
-                      + "A2,二社目,https://example.jp/%ZZ,Asia/Tokyo,ja\n"})
-    (a1, a2), problems = run(path, ["Agency"])
+                      + "A2,二社目,https://example.jp/%ZZ,Asia/Tokyo,ja\n"
+                      + "A3,三社目,https://example.jp/a|b,Asia/Tokyo,ja\n"
+                      + "A4,四社目,https://example.jp/区,Asia/Tokyo,ja\n"
+                      + "A5,五社目,https://example.jp/a?b=1&c=(2)#x,Asia/Tokyo,ja\n"})
+    a1, a2, a3, a4, a5 = run(path, ["Agency"])[0]
+    problems = run(path, ["Agency"])[1]
     assert a1["url"] == "https://example.jp/%E5%8C%BA%20a"
-    assert "url" not in a2
-    assert [(p.code, p.line, p.column) for p in problems] == [("bad-format", 3, "agency_url")]
+    assert a5["url"] == "https://example.jp/a?b=1&c=(2)#x"
+    assert not any("url" in a for a in (a2, a3, a4))
+    assert [(p.code, p.line, p.column) for p in problems] == [("bad-format", n, "agency_url") for n in (3, 4, 5)]
 
 
 def test_bad_colours_are_reported_and_not_paired(make_feed):

@@ -21,7 +21,10 @@ DATE = re.compile(r"[0-9]{8}")
 # Text formats the schemas check (format or pattern), checked at conversion so the problem has the
 # feed's file, line and column: name → (pattern for fullmatch, what it is in English, in Japanese).
 FORMATS = {
-    "uri": (re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:(?:[^\s%]|%[0-9A-Fa-f]{2})+"), "a URL", "URL"),
+    # RFC 3986: a scheme, then unreserved and reserved characters and %-escapes only (no spaces, no
+    # non-ASCII letters, no | or the like), as the uri format check of validate requires.
+    "uri": (re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:(?:[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=]|%[0-9A-Fa-f]{2})+"),
+            "a URL", "URL"),
     "email": (re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+"), "an email address", "メールアドレス"),
     "colour": (re.compile(r"[0-9A-Fa-f]{6}"), "a colour of six hexadecimal digits", "16 進 6 桁の色"),
     "timezone": (re.compile(r"[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*"), "a time zone such as Asia/Tokyo",
