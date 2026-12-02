@@ -12,8 +12,22 @@ from ..lang import normalize as normalize_lang
 from ..problems import Problem, Problems
 from ..translations import Translations
 
-INTEGER = re.compile(r"^-?[0-9]+$")
-DECIMAL = re.compile(r"^-?[0-9]+(\.[0-9]+)?$")
+# At most 9 digits: GTFS has no larger whole numbers, and int() refuses very long texts.
+INTEGER = re.compile(r"^-?[0-9]{1,9}$")
+DECIMAL = re.compile(r"^-?[0-9]{1,9}(\.[0-9]{1,20})?$")
+DATE = re.compile(r"^[0-9]{8}$")
+
+# Text formats the schemas check (format or pattern), checked at conversion so the problem has the
+# feed's file, line and column: name → (pattern, what it is in English, in Japanese).
+FORMATS = {
+    "uri": (re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:[^\s]+$"), "a URL", "URL"),
+    "email": (re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$"), "an email address", "メールアドレス"),
+    "colour": (re.compile(r"^[0-9A-Fa-f]{6}$"), "a colour of six hexadecimal digits", "16 進 6 桁の色"),
+    "timezone": (re.compile(r"^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$"), "a time zone such as Asia/Tokyo",
+                 "Asia/Tokyo のようなタイムゾーン"),
+    "telephone": (re.compile(r"^0[0-9]{1,4}-[0-9]{1,4}-[0-9]{3,4}$"),
+                  "a telephone number such as 03-1234-5678 (GTFS-JP)", "03-1234-5678 のような電話番号（GTFS-JP）"),
+}
 
 
 @dataclass
@@ -149,13 +163,49 @@ class Context:
         if text is None:
             return None
         try:
-            if not re.fullmatch(r"\d{8}", text):
+            if not DATE.match(text):
                 raise ValueError
             return datetime.date(int(text[:4]), int(text[4:6]), int(text[6:])).isoformat()
         except ValueError:
             self.problem(row, column, "not-date", f"{text!r} is not a date in the form YYYYMMDD",
                          f"{text!r} は YYYYMMDD の形の日付ではありません")
             return None
+
+    def text(self, row: Row, column: str, kind: str) -> str | None:
+        """A text cell in one of the ``FORMATS``; a text not in that form is a problem and left out."""
+        text = row.get(column)
+        if text is None:
+            return None
+        pattern, what_en, what_ja = FORMATS[kind]
+        if not pattern.match(text):
+            self.problem(row, column, "bad-format", f"{text!r} is not {what_en}",
+                         f"{text!r} は{what_ja}ではありません")
+            return None
+        return text
+
+    def language_tag(self, row: Row, column: str) -> str | None:
+        """A language tag (BCP 47) in its usual case; anything else is a problem and left out."""
+        text = row.get(column)
+        if text is None:
+            return None
+        tag = normalize_lang(text)
+        if tag is None:
+            self.problem(row, column, "bad-format", f"{text!r} is not a language tag such as ja or en",
+                         f"{text!r} は ja や en のような言語タグではありません")
+        return tag
+
+    def copy(self, entity: dict, row: Row, columns: dict[str, tuple[str, str | None]]) -> None:
+        """Copy text cells into ``entity``: attribute → (column, format), where the format is a key of
+        ``FORMATS``, ``"language"`` for a language tag, or ``None`` for any text."""
+        for attr, (column, kind) in columns.items():
+            if kind is None:
+                value = row.get(column)
+            elif kind == "language":
+                value = self.language_tag(row, column)
+            else:
+                value = self.text(row, column, kind)
+            if value is not None:
+                entity[attr] = value
 
     def table_ids(self, file: str, column: str) -> set[str]:
         """Every value of ``column`` in ``file`` (read once), to check references against."""

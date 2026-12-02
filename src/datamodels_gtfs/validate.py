@@ -24,11 +24,24 @@ SCHEMA_URL = BASE_URL + SCHEMA_PATH
 ENV_DIR = "DATAMODELS_GTFS_SCHEMAS"
 TYPE_NAME = re.compile(r"^[A-Z][A-Za-z]*$")
 REF_PATH = re.compile(r"^[A-Za-z0-9_-]+(/[A-Za-z0-9_.-]+)*\.json$")
+MAX_BYTES = 5_000_000  # far more than any schema of the catalog
 NGSI_TYPES = ("Property", "Relationship", "LanguageProperty", "GeoProperty", "JsonProperty", "VocabProperty")
 
 
 class ToolError(Exception):
     """The tool cannot validate at all (missing dependency, schema not reachable)."""
+
+
+class _SameSiteRedirects(urllib.request.HTTPRedirectHandler):
+    """Follow a redirect only to another address under BASE_URL."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not newurl.startswith(BASE_URL):
+            raise urllib.error.HTTPError(newurl, code, f"redirect outside {BASE_URL} refused", headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_OPENER = urllib.request.build_opener(_SameSiteRedirects)
 
 
 class SchemaStore:
@@ -63,9 +76,12 @@ class SchemaStore:
         url = BASE_URL + path
         req = urllib.request.Request(url, headers={"User-Agent": "datamodels-gtfs"})
         try:
-            with urllib.request.urlopen(req, timeout=30) as resp:  # noqa: S310 (https URL under BASE_URL)
-                return json.load(resp)
-        except json.JSONDecodeError as e:
+            with _OPENER.open(req, timeout=30) as resp:  # noqa: S310 (https URL under BASE_URL)
+                body = resp.read(MAX_BYTES + 1)
+            if len(body) > MAX_BYTES:
+                raise ToolError(f"cannot read {url}: larger than {MAX_BYTES} bytes")
+            return json.loads(body)
+        except (json.JSONDecodeError, UnicodeDecodeError) as e:
             raise ToolError(f"cannot read {url}: not JSON ({e})") from e
         except urllib.error.HTTPError as e:
             if e.code == 404:
@@ -145,7 +161,9 @@ def errors(entity: object, store: SchemaStore) -> list[str]:
     try:
         found_errors = sorted(validator.iter_errors(plain), key=lambda e: list(map(str, e.absolute_path)))
     except Unresolvable as e:
-        raise ToolError(f"cannot read a schema that the {entity_type} schema refers to: {e}") from e
+        cause = e.__cause__ or getattr(e, "__context__", None)
+        detail = f" ({cause})" if cause else ""
+        raise ToolError(f"cannot read a schema that the {entity_type} schema refers to: {e}{detail}") from e
     found = []
     for err in found_errors:
         path = "/".join(str(p) for p in err.absolute_path) or "(entity)"

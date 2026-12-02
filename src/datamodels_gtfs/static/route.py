@@ -29,8 +29,13 @@ KINDS = {
 }
 
 LANGUAGE = {"routeShortName": "route_short_name", "routeLongName": "route_long_name", "routeDesc": "route_desc"}
-TEXT = {"url": "route_url", "routeColor": "route_color", "routeTextColor": "route_text_color",
-        "jpParentRouteId": "jp_parent_route_id"}
+# Attribute ← (column, format checked at conversion; see Context.copy).
+TEXT = {
+    "url": ("route_url", "uri"),
+    "routeColor": ("route_color", "colour"),
+    "routeTextColor": ("route_text_color", "colour"),
+    "jpParentRouteId": ("jp_parent_route_id", None),
+}
 INTEGERS = (
     ("routeType", "route_type", (0, 1, 2, 3, 4, 5, 6, 7, 11, 12)),
     ("continuousPickup", "continuous_pickup", (0, 1, 2, 3)),
@@ -78,14 +83,13 @@ def convert(ctx: Context) -> Iterator[dict]:
                         "route_short_name or route_long_name is required",
                         "route_short_name か route_long_name のどちらかが必須です")
 
-        for attr, column in TEXT.items():
-            if row.get(column) is not None:
-                entity[attr] = row[column]
+        ctx.copy(entity, row, TEXT)
         # GTFS-JP: route_color and route_text_color come together; internationally both default to
-        # white (route_color FFFFFF) and black (route_text_color 000000).
+        # white (route_color FFFFFF) and black (route_text_color 000000). A colour that is set but not
+        # valid was reported by copy() and is not replaced by a default.
         for attr, column, other, value in (("routeTextColor", "route_text_color", "routeColor", "000000"),
                                            ("routeColor", "route_color", "routeTextColor", "FFFFFF")):
-            if other in entity and attr not in entity:
+            if other in entity and row.get(column) is None:
                 filled = ctx.default(row, column, value, f"{column} defaults to {value}",
                                      f"{column} の既定は {value}")
                 if filled is not None:

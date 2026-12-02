@@ -260,3 +260,64 @@ def test_all_types_in_order(schemas):
     assert types == ["FeedInfo", "Agency"] + ["Stop"] * 8 + ["Route"] * 3
     assert json.dumps(entities[0], ensure_ascii=False).startswith('{"id": "urn:ngsi-ld:FeedInfo:')
     assert {p.code for p in problems} == {"reading-missing"}
+
+
+# Values checked at conversion, so the problem has the feed's line (self-review of #3)
+
+def test_long_integer_is_a_problem_not_a_crash(make_feed):
+    nines = "9" * 5000
+    path = make_feed({
+        "agency.txt": AGENCY,
+        "stops.txt": STOP_HEADER + f"S1,乗り場,35.0,139.0,{nines},,,\n",
+        "routes.txt": ROUTE_HEADER + f"R1,A1,1,,{nines},,\n",
+    })
+    entities, problems = run(path, ["Stop", "Route"])
+    assert len(entities) == 2
+    assert [(p.code, p.file, p.column) for p in problems if p.code != "reading-missing"] == [
+        ("not-integer", "stops.txt", "location_type"),
+        ("not-integer", "routes.txt", "route_type"),
+    ]
+
+
+def test_bad_colours_are_reported_and_not_paired(make_feed):
+    path = make_feed({
+        "agency.txt": AGENCY,
+        "routes.txt": ROUTE_HEADER + "R1,A1,1,,3,ZZZZZZ,FFFFFF\n" + "R2,A1,2,,3,#FFF,\n",
+    })
+    entities, problems = run(path, ["Route"])
+    r1, r2 = entities
+    assert "routeColor" not in r1 and r1["routeTextColor"] == "FFFFFF"
+    assert "routeColor" not in r2 and "routeTextColor" not in r2
+    assert [(p.code, p.line, p.column) for p in problems] == [
+        ("bad-format", 2, "route_color"),
+        ("bad-format", 3, "route_color"),
+    ]
+
+
+def test_feed_info_formats(make_feed, schemas):
+    path = make_feed({"feed_info.txt": (
+        "feed_publisher_name,feed_publisher_url,feed_lang,default_lang,feed_start_date,feed_end_date,"
+        "feed_version,feed_contact_email\n"
+        "千代田区,www.example.jp,ja_JP,EN,２０２６０４０１,20270331,1,info@\n"
+    )})
+    (kv,), problems = run(path, ["FeedInfo"])
+    assert kv["defaultLang"] == "en"  # language tags are case-insensitive
+    assert not {"feedPublisherUrl", "feedLang", "feedStartDate", "feedContactEmail"} & kv.keys()
+    assert [(p.code, p.column) for p in problems] == [
+        ("bad-format", "feed_publisher_url"),
+        ("bad-format", "feed_lang"),
+        ("bad-format", "feed_contact_email"),
+        ("not-date", "feed_start_date"),  # full-width digits are not GTFS dates
+    ]
+
+
+def test_stop_location_and_parent_reported_once(make_feed):
+    path = make_feed({"stops.txt": STOP_HEADER + "S1,乗り場,,139.7,0,,,\n" + "S2,駅,35.0,139.0,0,S2,,\n",
+                      "translations.txt": TRANSLATIONS + "stops,stop_name,ja-Hrkt,のりば,S1,,\n"
+                      + "stops,stop_name,ja-Hrkt,えき,S2,,\n"})
+    entities, problems = run(path, ["Stop"])
+    assert "parentStation" not in entities[1]
+    assert [(p.code, p.line, p.column) for p in problems] == [
+        ("required-missing", 2, "stop_lat"),
+        ("not-allowed", 3, "parent_station"),
+    ]

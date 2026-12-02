@@ -28,13 +28,14 @@ KINDS = {
     "stopAccess": "Property",
 }
 
+# Attribute ← (column, format checked at conversion; see Context.copy).
 TEXT = {
-    "stopCode": "stop_code",
-    "ttsStopName": "tts_stop_name",
-    "zoneId": "zone_id",
-    "url": "stop_url",
-    "stopTimezone": "stop_timezone",
-    "platformCode": "platform_code",
+    "stopCode": ("stop_code", None),
+    "ttsStopName": ("tts_stop_name", None),
+    "zoneId": ("zone_id", None),
+    "url": ("stop_url", "uri"),
+    "stopTimezone": ("stop_timezone", "timezone"),
+    "platformCode": ("platform_code", None),
 }
 
 
@@ -71,14 +72,16 @@ def convert(ctx: Context) -> Iterator[dict]:
         desc = ctx.language_map(TABLE, "stop_desc", row, record_id=stop_id)
         if desc:
             entity["stopDesc"] = language_property(desc)
-        for attr, column in TEXT.items():
-            if row.get(column) is not None:
-                entity[attr] = row[column]
+        ctx.copy(entity, row, TEXT)
 
         location = _location(ctx, row)
         if location is not None:
             entity["location"] = location
         parent = ctx.ref(row, "parent_station", TYPE, FILE, "stop_id")
+        if parent is not None and row.get("parent_station") == stop_id:
+            ctx.problem(row, "parent_station", "not-allowed", "a stop cannot be its own parent_station",
+                        "parent_station に自分自身は書けません")
+            parent = None
         if parent is not None:
             entity["parentStation"] = parent
         for attr, column, allowed in (("wheelchairBoarding", "wheelchair_boarding", (0, 1, 2)),
@@ -109,8 +112,10 @@ def _check_location_type(ctx: Context, row, entity: dict) -> None:
     """The rules of the schema that depend on locationType, reported at conversion with the row's line."""
     kind = entity.get("locationType")
     if kind in (0, 1, 2):
-        for attr, column in (("label", "stop_name"), ("location", "stop_lat")):
-            if attr not in entity and row.get(column) is None:
+        # A location with only one of the coordinates was reported by _location.
+        for attr, column, columns in (("label", "stop_name", ("stop_name",)),
+                                      ("location", "stop_lat", ("stop_lat", "stop_lon"))):
+            if attr not in entity and all(row.get(c) is None for c in columns):
                 ctx.problem(row, column, "required-missing",
                             f"{column} is required for location_type {kind}",
                             f"location_type {kind} では {column} が必須です")

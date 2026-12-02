@@ -25,13 +25,14 @@ KINDS = {
     "feedContactUrl": "Property",
 }
 
+# Attribute ← (column, format checked at conversion; see Context.copy).
 TEXT = {
-    "feedPublisherUrl": "feed_publisher_url",
-    "feedLang": "feed_lang",
-    "defaultLang": "default_lang",
-    "feedVersion": "feed_version",
-    "feedContactEmail": "feed_contact_email",
-    "feedContactUrl": "feed_contact_url",
+    "feedPublisherUrl": ("feed_publisher_url", "uri"),
+    "feedLang": ("feed_lang", "language"),
+    "defaultLang": ("default_lang", "language"),
+    "feedVersion": ("feed_version", None),
+    "feedContactEmail": ("feed_contact_email", "email"),
+    "feedContactUrl": ("feed_contact_url", "uri"),
 }
 
 # GTFS-JP requires these (the international reference only recommends the dates and the version).
@@ -59,9 +60,7 @@ def convert(ctx: Context) -> Iterator[dict]:
     name = ctx.language_map(TABLE, "feed_publisher_name", row)
     if name:
         entity["feedPublisherName"] = language_property(name)
-    for attr, column in TEXT.items():
-        if row.get(column) is not None:
-            entity[attr] = row[column]
+    ctx.copy(entity, row, TEXT)
     for attr, column in (("feedStartDate", "feed_start_date"), ("feedEndDate", "feed_end_date")):
         value = ctx.date(row, column)
         if value is not None:

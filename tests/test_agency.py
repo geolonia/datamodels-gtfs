@@ -166,8 +166,9 @@ def test_bad_feed_key(make_feed):
 
 def test_schema_catches_bad_values(make_feed, schemas):
     path = make_feed({"agency.txt": AGENCY_HEADER + "A1,X,https://example.jp/,Asia/Tokyo,ja,0120 000 000,,\n"})
-    (kv,), _ = run(path)
-    assert any(e.startswith("telephone:") for e in errors(kv, schemas))
+    (kv,), problems = run(path)
+    assert [(p.code, p.column) for p in problems] == [("bad-format", "agency_phone")]
+    assert any(e.startswith("telephone:") for e in errors({**kv, "telephone": "0120 000 000"}, schemas))
 
 
 def test_cli_static_and_validate(tmp_path, capsys):

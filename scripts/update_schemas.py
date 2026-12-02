@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
 from datamodels_gtfs.static import TYPES  # noqa: E402
-from datamodels_gtfs.validate import BASE_URL, SCHEMA_PATH  # noqa: E402
+from datamodels_gtfs.validate import BASE_URL, REF_PATH, SCHEMA_PATH  # noqa: E402
 
 DEST = ROOT / "tests" / "schemas"
 
@@ -34,7 +34,10 @@ def refs(node) -> set[str]:
     if isinstance(node, dict):
         ref = node.get("$ref")
         if isinstance(ref, str) and ref.startswith(BASE_URL):
-            found.add(ref[len(BASE_URL):].split("#")[0])
+            path = ref[len(BASE_URL):].split("#")[0]
+            if not REF_PATH.match(path) or ".." in path.split("/"):
+                raise SystemExit(f"refusing to copy {ref}: not a catalog schema path")
+            found.add(path)
         for value in node.values():
             found |= refs(value)
     elif isinstance(node, list):
