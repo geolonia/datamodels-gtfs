@@ -1,0 +1,3 @@
+table_name,field_name,field_value,language,translation
+agency,agency_name,東京都交通局,ja,東京都交通局
+agency,agency_name,東京都交通局,en,Tokyo Metropolitan Bureau of Transportation
