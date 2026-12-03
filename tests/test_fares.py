@@ -113,3 +113,43 @@ def test_fare_rule_problems(make_feed):
         ("required-missing", 5, "fare_id"),
         ("ref-missing", 6, "route_id"),
     ]
+
+
+# From the self-review
+
+def test_price_read_exactly(make_feed):
+    path = make_feed({"agency.txt": AGENCY, "fare_attributes.txt": FARES +
+                      "F1,99999999999999999999,JPY,0,,,,\n"       # 2: kept exactly
+                      "F2,210.0000000000000000001,JPY,0,,,,\n"    # 3: not whole
+                      "F3,-5,JPY,0,,,,\n"                         # 4: negative
+                      "F4,1e3,USD,0,,,,\n"})                      # 5: not a number; not yen
+    entities, problems = run(path, types=("FareAttribute",))
+    assert entities[0]["price"] == 99999999999999999999
+    assert [e.get("price") for e in entities[1:]] == [None, None, None]
+    assert entities[3]["currencyType"] == "USD"
+    assert [(code, line, column, level) for code, _, line, column, level in found(problems)] == [
+        ("not-integer", 3, "price", "error"),
+        ("out-of-range", 4, "price", "error"),
+        ("not-number", 5, "price", "error"),
+        ("not-allowed", 5, "currency_type", "warning"),
+    ]
+
+
+def test_fare_rule_without_other_files(make_feed):
+    path = make_feed({"fare_rules.txt": RULES + "F1,2,Z1,Z2,\n" "F1,2,Z2,Z1,\n"})
+    entities, problems = run(path, types=("FareRule",))
+    assert len(entities) == 2
+    assert [(code, line, column) for code, _, line, column, _ in found(problems)] == [
+        ("ref-missing", 2, "fare_id"),
+        ("ref-missing", 2, "route_id"),
+        ("ref-missing", 2, "origin_id"),
+        ("ref-missing", 2, "destination_id"),
+    ]
+
+
+def test_fare_rule_to_a_duplicate_fare(make_feed):
+    path = make_feed({"fare_attributes.txt": FARES + "F1,100,JPY,0,,,,\n" "F1,200,JPY,0,,,,\n",
+                      "fare_rules.txt": RULES + "F1,,,,\n"})
+    entities, problems = run(path)
+    assert entities[-1]["fare"] == f"urn:ngsi-ld:FareAttribute:{KEY}:F1"
+    assert [p.code for p in problems] == ["duplicate-id"]  # on fare_attributes.txt only

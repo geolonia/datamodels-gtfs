@@ -24,6 +24,8 @@ KINDS = {
 }
 
 CURRENCY = re.compile(r"[A-Z]{3}")
+# A price is read from its text, not through float, so a long number is never rounded.
+PRICE = re.compile(r"(-?[0-9]{1,20})(?:\.([0-9]{1,20}))?")
 
 
 def convert(ctx: Context) -> Iterator[dict]:
@@ -52,6 +54,11 @@ def convert(ctx: Context) -> Iterator[dict]:
         if currency is not None:
             if CURRENCY.fullmatch(currency):
                 entity["currencyType"] = currency
+                if currency != "JPY":
+                    ctx.problem(row, "currency_type", "not-allowed",
+                                f"currency_type is {currency}; GTFS-JP fares are in yen (JPY), and price is read "
+                                "as a whole number", f"currency_type が {currency} です。GTFS-JP の運賃は円（JPY）で、"
+                                "price は整数として読みます", level="warning")
             else:
                 ctx.problem(row, "currency_type", "not-format",
                             f"{currency!r} is not a currency code of three capital letters (ISO 4217, such as JPY)",
@@ -75,11 +82,19 @@ def convert(ctx: Context) -> Iterator[dict]:
 
 def _yen(ctx: Context, row) -> int | None:
     """price in whole yen; a decimal such as 210.00 is accepted when it is whole."""
-    value = ctx.number(row, "price", 0, float("inf"))
-    if value is None:
+    text = row.get("price")
+    if text is None:
         return None
-    if not value.is_integer():
-        ctx.problem(row, "price", "not-integer", f"price {row['price']} is not a whole number of yen",
-                    f"price {row['price']} は円単位の整数ではありません")
+    match = PRICE.fullmatch(text)
+    if match is None:
+        ctx.problem(row, "price", "not-number", f"{text!r} is not a number", f"{text!r} は数値ではありません")
         return None
-    return int(value)
+    whole, fraction = int(match[1]), match[2]
+    if fraction is not None and fraction.strip("0"):
+        ctx.problem(row, "price", "not-integer", f"price {text} is not a whole number of yen",
+                    f"price {text} は円単位の整数ではありません")
+        return None
+    if whole < 0:
+        ctx.problem(row, "price", "out-of-range", f"price {text} is negative", f"price {text} が負の値です")
+        return None
+    return whole

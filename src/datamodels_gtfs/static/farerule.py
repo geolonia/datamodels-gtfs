@@ -52,7 +52,13 @@ def convert(ctx: Context) -> Iterator[dict]:
             if zone is None:
                 continue
             entity[attr] = zone
-            if zones is not None and zone not in zones:
+            if zones is None:
+                if ctx.once(f"zones:{column}"):
+                    ctx.problem(row, column, "ref-missing",
+                                f"{column} refers to the zone_id values of stops.txt, which is not in the feed "
+                                "(said once)", f"{column} は stops.txt の zone_id を参照しますが、"
+                                "stops.txt がフィードにありません（1 回だけ報告）")
+            elif zone not in zones:
                 ctx.problem(row, column, "ref-missing", f"{column} {zone!r} is not a zone_id in stops.txt",
                             f"{column} {zone!r} は stops.txt の zone_id にありません")
         yield ordered(entity, KINDS)
