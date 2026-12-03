@@ -265,10 +265,13 @@ def test_start_time_without_static_feed(make_feed):
         return fill
 
     # Without --static, two runs of F1 would get one id: they are skipped, not merged.
-    entities, problems = run(feed(("a", run_at("08:10:00")), ("b", run_at("08:20:00")), ("c", run_at(None))))
+    entities, problems = run(feed(("a", run_at("08:10:00")), ("b", run_at("08:20:00")), ("c", run_at(None)),
+                                  ("d", run_at("08:10"))))  # an invalid start_time is still a start_time
     assert [e["id"] for e in entities] == [f"urn:ngsi-ld:VehiclePosition:{KEY}:F1:2026-07-15"]
     assert found(problems) == [("no-key", "entity a: vehicle.vehicle.id", "error"),
-                               ("no-key", "entity b: vehicle.vehicle.id", "error")]
+                               ("no-key", "entity b: vehicle.vehicle.id", "error"),
+                               ("not-time", "entity d: vehicle.trip.start_time", "error"),
+                               ("no-key", "entity d: vehicle.vehicle.id", "error")]
     entities, _ = run(feed(("a", run_at("08:10:00")), ("b", run_at("08:20:00"))), make_feed(STATIC))
     assert [e["id"].rsplit(":", 3)[1] for e in entities] == ["08", "08"] and len({e["id"] for e in entities}) == 2
 

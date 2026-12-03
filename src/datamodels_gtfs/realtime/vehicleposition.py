@@ -117,7 +117,8 @@ def _entity(ctx: Context, vp, where: str, frequency_trips: set[str] | None) -> d
             if getattr(vp.vehicle, field):  # unset or empty: left out (the schema needs at least 1 character)
                 entity[attr] = getattr(vp.vehicle, field)
 
-    gtfs_id = _key(ctx, where, entity.get("vehicleId"), trip_id, start_date, start_time, frequency_trips)
+    gtfs_id = _key(ctx, where, entity.get("vehicleId"), trip_id, start_date, start_time, frequency_trips,
+                   start_time_sent=bool(vp.trip.start_time))
     if gtfs_id is None:
         return None
     entity["id"] = ctx.id(TYPE, *gtfs_id)
@@ -162,12 +163,14 @@ def _entity(ctx: Context, vp, where: str, frequency_trips: set[str] | None) -> d
 
 
 def _key(ctx: Context, where: str, vehicle_id: str | None, trip_id: str | None, start_date: str | None,
-         start_time: str | None, frequency_trips: set[str] | None) -> tuple[str, ...] | None:
+         start_time: str | None, frequency_trips: set[str] | None, start_time_sent: bool = False
+         ) -> tuple[str, ...] | None:
     """The GTFS part of the id: vehicle.id, or the TripUpdate key (D3, D13).
 
-    ``frequency_trips`` is None when it is not known (no static feed): a run with a start_time cannot be keyed
-    then, since a trip in frequencies.txt has the start time in its id and any other trip does not. A run
-    without start_time is not a frequencies.txt run (GTFS-JP requires start_time for those).
+    ``frequency_trips`` is None when it is not known (no static feed). A run with a start_time
+    (``start_time_sent``, valid or not) cannot be keyed then, since a trip in frequencies.txt has the start
+    time in its id and any other trip does not. A run without start_time is not a frequencies.txt run
+    (GTFS-JP requires start_time for those).
     """
     if vehicle_id is not None:
         return (vehicle_id,)
@@ -178,7 +181,7 @@ def _key(ctx: Context, where: str, vehicle_id: str | None, trip_id: str | None, 
                     "車両に vehicle.id が無く、id を作る trip_id と start_date もないため、使いません"
                     "（静的フィードから運行日を求める処理は今後対応します）")
         return None
-    if frequency_trips is None and start_time is not None:
+    if frequency_trips is None and start_time_sent:
         # Whether the trip is in frequencies.txt decides whether the start time is part of the id (D13).
         ctx.problem(f"{where}: vehicle.vehicle.id", "no-key",
                     "the vehicle has no vehicle.id and a start_time; whether its trip is in frequencies.txt (so "
