@@ -92,6 +92,9 @@ datamodels-gtfs validate entities.jsonl
   following the catalog and the decisions of geolonia/datamodels#375: times as ISO 8601 with
   `+09:00`, enumerations by name, and in `--normalized` form `observedAt` on the measured values.
   `--static` names the GTFS-JP feed it belongs to, so trips, routes and stops are checked against it.
+  A vehicle without `vehicle.id` gets the id `<trip_id>:<service day>`, and for a trip in
+  frequencies.txt also its start time. Telling those trips apart needs `--static`: without it, a
+  vehicle with a `start_time` but no `vehicle.id` is reported and skipped.
   Problems name the feed entity and the field. TripUpdate and ServiceAlert come next (#1).
 - `validate` checks each entity against `https://datamodels.jp/schema/transit/<Type>/v1.json`:
   exit 1 when an entity does not match, 2 when the input or a schema cannot be read.
@@ -132,7 +135,9 @@ datamodels-gtfs validate entities.jsonl
   VehiclePosition のエンティティを書きます（`urn:ngsi-ld:VehiclePosition:<feedKey>:<vehicle.id>`）。
   カタログと geolonia/datamodels#375 の決定に従い、時刻は `+09:00` 付きの ISO 8601、列挙値は名前で書き、
   `--normalized` では測った値に `observedAt` を付けます。`--static` で対応する GTFS-JP フィードを指定すると、
-  便、路線、停留所を照らし合わせます。問題はフィードのエンティティと項目で示します。TripUpdate と
+  便、路線、停留所を照らし合わせます。`vehicle.id` の無い車両の id は `<trip_id>:<運行日>` で、
+  frequencies.txt の便では始発時刻も入ります。その便かどうかを決めるには `--static` が必要なため、
+  `--static` が無いときに `vehicle.id` が無く `start_time` のある車両は、報告して使いません。問題はフィードのエンティティと項目で示します。TripUpdate と
   ServiceAlert は次に対応します（#1）。
 - `validate` は、各エンティティを `https://datamodels.jp/schema/transit/<型>/v1.json` で検証します。
   合わないエンティティがあれば 1、入力やスキーマを読めなければ 2 で終わります。

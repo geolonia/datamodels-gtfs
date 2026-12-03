@@ -45,6 +45,7 @@ class Context:
     source: str | None = None  # the feed's file name, for problems
     problems: Problems = field(default_factory=Problems)
     _ids: dict[tuple[str, str], set[str]] = field(default_factory=dict)
+    _missing: set[str] = field(default_factory=set)  # static files reported missing
 
     @classmethod
     def open(cls, feed_key: str, static: Feed | None = None, source: str | None = None,
@@ -58,9 +59,16 @@ class Context:
         """A problem at ``where``: the feed entity and the field, such as ``entity N515: vehicle.position``."""
         self.problems.add(Problem(code, en, ja, file=self.source, column=where, level=level))
 
-    def static_ids(self, file: str, column: str) -> set[str] | None:
+    def static_ids(self, file: str, column: str, optional: bool = False) -> set[str] | None:
         """Every value of ``column`` in ``file`` of the static feed, or None without a static feed or file."""
-        if self.static is None or not self.static.has(file):
+        if self.static is None:
+            return None
+        if not self.static.has(file):
+            if not optional and file not in self._missing:
+                self._missing.add(file)
+                self.problems.add(Problem("missing-file", f"the static feed has no {file}; references to it are not "
+                                          "checked", f"静的フィードに {file} がありません。これへの参照は確かめません",
+                                          file=self.source, level="warning"))
             return None
         key = (file, column)
         if key not in self._ids:

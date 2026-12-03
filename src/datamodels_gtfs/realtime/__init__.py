@@ -9,7 +9,7 @@ from ..ngsi import normalize
 from ..problems import Problem, Problems
 from . import vehicleposition
 from .context import Context
-from .proto import parse
+from .proto import ProtobufMissing, parse
 
 # Converters in the order their entities are written. TripUpdate and ServiceAlert follow (#1).
 CONVERTERS = {m.TYPE: m for m in (vehicleposition,)}
@@ -27,16 +27,22 @@ def convert(data: bytes, feed_key: str, static: Feed | None = None, types: Itera
     ``static`` is the GTFS-JP feed the realtime feed belongs to: references are checked against it, and
     it says which trips are in frequencies.txt (D13). Without it, nothing is checked against the timetable.
     """
-    from google.protobuf.message import DecodeError
+    try:
+        from google.protobuf.message import DecodeError
+    except ImportError as e:  # pragma: no cover - protobuf is a dependency
+        raise ProtobufMissing("GTFS Realtime needs protobuf: pip install protobuf") from e
 
-    selected = list(types) if types else list(TYPES)
+    selected = list(types or ()) or list(TYPES)  # no types (None or empty): all
     unknown = [t for t in selected if t not in CONVERTERS]
     if unknown:
         raise ValueError(f"unknown type(s): {', '.join(unknown)}; known: {', '.join(TYPES)}")
     try:
         message = parse(data)
-    except DecodeError as e:
+    except (DecodeError, UnicodeDecodeError) as e:  # bad UTF-8 is a UnicodeDecodeError in pure-Python protobuf
         raise FeedUnreadable(f"not a GTFS Realtime feed: {e}") from e
+    if not message.HasField("header") or not message.header.HasField("gtfs_realtime_version"):
+        # Parsing does not check proto2 required fields: an empty file reads as a message without a header.
+        raise FeedUnreadable("not a GTFS Realtime feed: it has no header with gtfs_realtime_version")
     ctx = Context.open(feed_key, static, source, problems)
     _check_header(ctx, message)
     for name in TYPES:
@@ -66,7 +72,12 @@ def _check_header(ctx: Context, message) -> None:
                                  "GTFS-JP requires \"2.0\"", f"gtfs_realtime_version が "
                                  f"{header.gtfs_realtime_version!r} です。GTFS-JP では \"2.0\" です",
                                  file=ctx.source, column="header.gtfs_realtime_version", level="warning"))
-    if header.HasField("incrementality") and header.incrementality != 0:
+    if not header.HasField("incrementality"):
+        ctx.problems.add(Problem("required-missing", "incrementality is not given; GTFS-JP requires it, as "
+                                 "FULL_DATASET (the entities are read as a full dataset)", "incrementality が"
+                                 "ありません。GTFS-JP では必須で FULL_DATASET です（全件のデータセットとして読みます）",
+                                 file=ctx.source, column="header.incrementality", level="warning"))
+    elif header.incrementality != 0:
         ctx.problems.add(Problem("not-allowed", "incrementality is not FULL_DATASET; GTFS-JP requires a full "
                                  "dataset, and the entities are read as one", "incrementality が FULL_DATASET で"
                                  "はありません。GTFS-JP では全件のデータセットで、そのように読みます",

@@ -56,7 +56,9 @@ def enum_name(message, field: str) -> str:
 
 def convert(ctx: Context, message) -> Iterator[dict]:
     seen: dict[str, str] = {}  # entity id → FeedEntity.id
-    frequency_trips = ctx.static_ids("frequencies.txt", "trip_id") or set()
+    frequency_trips = ctx.static_ids("frequencies.txt", "trip_id", optional=True)
+    if frequency_trips is None and ctx.static is not None:
+        frequency_trips = set()  # a static feed without frequencies.txt: no trip runs by frequency
     for feed_entity in message.entity:
         if not feed_entity.HasField("vehicle"):
             continue
@@ -73,7 +75,7 @@ def convert(ctx: Context, message) -> Iterator[dict]:
         yield entity
 
 
-def _entity(ctx: Context, vp, where: str, frequency_trips: set[str]) -> dict | None:
+def _entity(ctx: Context, vp, where: str, frequency_trips: set[str] | None) -> dict | None:
     entity: dict = {"type": TYPE}
     trip_id = start_date = start_time = None
     if vp.HasField("trip"):
@@ -160,8 +162,13 @@ def _entity(ctx: Context, vp, where: str, frequency_trips: set[str]) -> dict | N
 
 
 def _key(ctx: Context, where: str, vehicle_id: str | None, trip_id: str | None, start_date: str | None,
-         start_time: str | None, frequency_trips: set[str]) -> tuple[str, ...] | None:
-    """The GTFS part of the id: vehicle.id, or the TripUpdate key (D3, D13)."""
+         start_time: str | None, frequency_trips: set[str] | None) -> tuple[str, ...] | None:
+    """The GTFS part of the id: vehicle.id, or the TripUpdate key (D3, D13).
+
+    ``frequency_trips`` is None when it is not known (no static feed): a run with a start_time cannot be keyed
+    then, since a trip in frequencies.txt has the start time in its id and any other trip does not. A run
+    without start_time is not a frequencies.txt run (GTFS-JP requires start_time for those).
+    """
     if vehicle_id is not None:
         return (vehicle_id,)
     if trip_id is None or start_date is None:
@@ -171,7 +178,15 @@ def _key(ctx: Context, where: str, vehicle_id: str | None, trip_id: str | None, 
                     "車両に vehicle.id が無く、id を作る trip_id と start_date もないため、使いません"
                     "（静的フィードから運行日を求める処理は今後対応します）")
         return None
-    if trip_id in frequency_trips:
+    if frequency_trips is None and start_time is not None:
+        # Whether the trip is in frequencies.txt decides whether the start time is part of the id (D13).
+        ctx.problem(f"{where}: vehicle.vehicle.id", "no-key",
+                    "the vehicle has no vehicle.id and a start_time; whether its trip is in frequencies.txt (so "
+                    "the id has the start time) needs --static; it is skipped",
+                    "車両に vehicle.id が無く start_time があります。便が frequencies.txt にあるか（id に始発時刻を"
+                    "入れるか）を決めるには --static が必要なため、使いません")
+        return None
+    if trip_id in (frequency_trips or set()):
         if start_time is None:
             ctx.problem(f"{where}: vehicle.trip.start_time", "required-missing",
                         "start_time is required for a trip in frequencies.txt, and the id needs it; the vehicle is "

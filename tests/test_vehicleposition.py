@@ -24,7 +24,7 @@ STATIC = {
 }
 
 
-def feed(*vehicles, version="2.0", incrementality=None) -> bytes:
+def feed(*vehicles, version="2.0", incrementality=0) -> bytes:
     """A FeedMessage with one FeedEntity per (id, {field: value}) of ``vehicles``."""
     message = feed_message_class()()
     message.header.gtfs_realtime_version = version
@@ -187,6 +187,10 @@ def test_header():
 def test_not_a_feed():
     with pytest.raises(FeedUnreadable):
         run(b"\xff\xff not protobuf")
+    with pytest.raises(FeedUnreadable):  # an empty file parses as a message without the required header
+        run(b"")
+    _, problems = run(feed(("a", example), incrementality=None))
+    assert found(problems) == [("required-missing", "header.incrementality", "warning")]
 
 
 def test_cli(tmp_path, capsys):
@@ -244,3 +248,43 @@ def test_values_that_cannot_be_written(make_feed):
         ("required-missing", "entity d: vehicle.trip.trip_id", "warning"),
         ("no-key", "entity d: vehicle.vehicle.id", "error"),
     ]
+
+
+# From CodeRabbit on #10
+
+def test_start_time_without_static_feed(make_feed):
+    def run_at(start):
+        def fill(vp):
+            vp.trip.trip_id = "F1"
+            vp.trip.start_date = "20260715"
+            if start:
+                vp.trip.start_time = start
+            vp.position.latitude, vp.position.longitude = 35.0, 139.0
+            vp.current_stop_sequence = 1
+            vp.timestamp = EXAMPLE_TIME
+        return fill
+
+    # Without --static, two runs of F1 would get one id: they are skipped, not merged.
+    entities, problems = run(feed(("a", run_at("08:10:00")), ("b", run_at("08:20:00")), ("c", run_at(None))))
+    assert [e["id"] for e in entities] == [f"urn:ngsi-ld:VehiclePosition:{KEY}:F1:2026-07-15"]
+    assert found(problems) == [("no-key", "entity a: vehicle.vehicle.id", "error"),
+                               ("no-key", "entity b: vehicle.vehicle.id", "error")]
+    entities, _ = run(feed(("a", run_at("08:10:00")), ("b", run_at("08:20:00"))), make_feed(STATIC))
+    assert [e["id"].rsplit(":", 3)[1] for e in entities] == ["08", "08"] and len({e["id"] for e in entities}) == 2
+
+
+def test_static_feed_without_the_file(make_feed):
+    entities, problems = run(feed(("a", example)), make_feed({"routes.txt": STATIC["routes.txt"]}))
+    assert entities[0]["trip"].endswith(":weekday_0805_2")  # still written
+    assert sorted(p.en.split(";")[0] for p in problems if p.code == "missing-file") == [
+        "the static feed has no stops.txt", "the static feed has no trips.txt"]  # frequencies.txt is optional
+
+
+def test_types():
+    data = feed(("a", example))
+    assert len(run_types(data, [])) == len(run_types(data, iter(()))) == len(run_types(data, None)) == 1
+
+
+def run_types(data, types):
+    return list(convert(data, KEY, None, types, problems=Problems()))
+
