@@ -9,6 +9,7 @@ from ..ngsi import normalize
 from ..problems import Problems
 from . import (
     agency,
+    attribution,
     calendar,
     calendardate,
     fareattribute,
@@ -26,7 +27,8 @@ from .context import Context
 
 # Converters in the order their entities are written. More types follow (#1).
 CONVERTERS = {m.TYPE: m for m in (feedinfo, agency, stop, route, shape, calendar, calendardate, trip, stoptime,
-                                  frequency, transfer, fareattribute, farerule)}
+                                  frequency, transfer, fareattribute, farerule,
+                                  attribution)}
 
 TYPES = tuple(CONVERTERS)
 

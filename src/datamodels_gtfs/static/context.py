@@ -35,6 +35,15 @@ FORMATS = {
 }
 
 
+# Fields whose LanguageProperty must have "ja" in the catalog's schemas (label.required = ["ja"]).
+JA_REQUIRED = {
+    ("agency", "agency_name"), ("attributions", "organization_name"), ("feed_info", "feed_publisher_name"),
+    ("routes", "route_short_name"), ("routes", "route_long_name"), ("stops", "stop_name"),
+    ("stop_times", "stop_headsign"), ("trips", "trip_headsign"), ("trips", "trip_short_name"),
+    ("trips", "jp_trip_desc"),
+}
+
+
 @dataclass
 class Context:
     feed: Feed
@@ -81,8 +90,15 @@ class Context:
     def language_map(self, table: str, field_name: str, row: Row, record_id: str | None = None,
                      record_sub_id: str | tuple[str, ...] | None = None) -> dict[str, str]:
         assert self.translations is not None
-        return self.translations.language_map(table, field_name, row.get(field_name), self.language,
-                                              record_id, record_sub_id, self.problems, row)
+        result = self.translations.language_map(table, field_name, row.get(field_name), self.language,
+                                                record_id, record_sub_id, self.problems, row)
+        if result and "ja" not in result and (table, field_name) in JA_REQUIRED:
+            self.problem(row, field_name, "required-missing",
+                         f"{field_name} has no Japanese (ja) text: it is in {self.language} and translations.txt "
+                         "has no ja translation, but the schema requires ja",
+                         f"{field_name} に日本語（ja）がありません。{self.language} で書かれ、translations.txt にも ja "
+                         "の翻訳がありませんが、スキーマでは ja が必須です")
+        return result
 
     def problem(self, row: Row, column: str | None, code: str, en: str, ja: str, level: str = "error") -> None:
         self.problems.add(Problem(code, en, ja, file=row.file, line=row.line, column=column, level=level))

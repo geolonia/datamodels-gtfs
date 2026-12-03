@@ -1,0 +1,215 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://datamodels.jp/schema/transit/Attribution/v1.1.0.json",
+  "title": "Attribution",
+  "description": "One row of attributions.txt of a GTFS-JP feed (version 4.0): an organisation that produced the data, operates the service or is the public authority for it, for the whole feed or for one agency, route or trip",
+  "x-version": "1.1.0",
+  "x-license-url": "https://datamodels.jp/LICENSE-CONTENT",
+  "x-model-tags": "transit, GTFS, GTFS-JP, attribution, operator, Japan",
+  "x-derived-from": "https://www.mlit.go.jp/commmmons/document/007/",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uri",
+      "description": "Entity id (URN)"
+    },
+    "type": {
+      "type": "string",
+      "const": "Attribution",
+      "description": "Entity type"
+    },
+    "@context": {
+      "description": "JSON-LD context of the entity, optional: a context URL or a list of context URLs",
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uri"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "minItems": 1
+        }
+      ]
+    },
+    "attributionId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Attribution id (attribution_id); translations.txt uses it to translate the name",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/attributionId"
+    },
+    "agency": {
+      "type": "string",
+      "format": "uri",
+      "description": "The agency the organisation is attributed for (agency_id); not together with route or trip",
+      "x-ngsi": {
+        "type": "Relationship",
+        "target": "https://datamodels.jp/ns/transit/Agency"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/agency"
+    },
+    "route": {
+      "type": "string",
+      "format": "uri",
+      "description": "The route the organisation is attributed for (route_id); not together with agency or trip",
+      "x-ngsi": {
+        "type": "Relationship",
+        "target": "https://datamodels.jp/ns/transit/Route"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/route"
+    },
+    "trip": {
+      "type": "string",
+      "format": "uri",
+      "description": "The trip the organisation is attributed for (trip_id); not together with agency or route",
+      "x-ngsi": {
+        "type": "Relationship",
+        "target": "https://datamodels.jp/ns/transit/Trip"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/trip"
+    },
+    "label": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "required": [
+        "ja"
+      ],
+      "description": "Name of the organisation (organization_name), per language; ja is required, the reading (ja-Hrkt) and English (en) come from translations.txt",
+      "x-ngsi": {
+        "type": "LanguageProperty"
+      },
+      "x-iri": "http://www.w3.org/2000/01/rdf-schema#label"
+    },
+    "isProducer": {
+      "type": "boolean",
+      "description": "true when the organisation is a producer of the data (is_producer, GTFS 1)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/isProducer"
+    },
+    "isOperator": {
+      "type": "boolean",
+      "description": "true when the organisation is an operator of the service (is_operator, GTFS 1)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/isOperator"
+    },
+    "isAuthority": {
+      "type": "boolean",
+      "description": "true when the organisation is the public authority for the service (is_authority, GTFS 1)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/isAuthority"
+    },
+    "url": {
+      "type": "string",
+      "format": "uri",
+      "description": "URL of the organisation's website (attribution_url)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://schema.org/url"
+    },
+    "email": {
+      "type": "string",
+      "format": "email",
+      "description": "Contact email address of the organisation (attribution_email)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://schema.org/email"
+    },
+    "telephone": {
+      "type": "string",
+      "pattern": "^0[0-9]{1,4}-[0-9]{1,4}-[0-9]{3,4}$",
+      "description": "Contact phone number of the organisation (attribution_phone), from the area code, with hyphens",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://schema.org/telephone"
+    }
+  },
+  "required": [
+    "id",
+    "type",
+    "label"
+  ],
+  "allOf": [
+    {
+      "anyOf": [
+        {
+          "properties": {
+            "isProducer": {
+              "const": true
+            }
+          },
+          "required": [
+            "isProducer"
+          ]
+        },
+        {
+          "properties": {
+            "isOperator": {
+              "const": true
+            }
+          },
+          "required": [
+            "isOperator"
+          ]
+        },
+        {
+          "properties": {
+            "isAuthority": {
+              "const": true
+            }
+          },
+          "required": [
+            "isAuthority"
+          ]
+        }
+      ]
+    },
+    {
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "agency",
+              "route"
+            ]
+          },
+          {
+            "required": [
+              "agency",
+              "trip"
+            ]
+          },
+          {
+            "required": [
+              "route",
+              "trip"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "additionalProperties": false
+}
