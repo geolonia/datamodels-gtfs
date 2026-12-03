@@ -5,8 +5,9 @@ One entity per run of a trip: urn:ngsi-ld:TripUpdate:<feedKey>:<trip_id>:<servic
 the static timetable gives for the update's timestamp.
 
 GTFS-JP requires both delay and time in a StopTimeEvent (D9). When a feed gives only one of them, the other
-is worked out from the scheduled time in stop_times.txt (time = scheduled time + delay, as the catalog
-defines it), with one warning per trip so the feed still learns what to fix (decided 2026-12-03).
+is worked out from the scheduled time (time = scheduled time + delay, as the catalog defines it), with one
+warning per trip so the feed still learns what to fix (decided 2026-12-03). The scheduled time is the one in
+stop_times.txt, or scheduled_time for NEW and REPLACEMENT trips, which do not follow stop_times.txt.
 """
 
 from __future__ import annotations
@@ -97,7 +98,15 @@ def _entity(ctx: Context, tu, where: str, header_time: int | None) -> dict | Non
         ctx.problem(f"{where}: trip_update.trip.route_id", "required-missing",
                     "route_id is required for a NEW trip", "NEW の便では route_id が必須です")
 
-    updates = _stop_time_updates(ctx, tu, where, run, gtfs_id[1])
+    if run.relationship in NO_STOPS:
+        updates = []
+        if tu.stop_time_update:
+            ctx.problem(f"{where}: trip_update.stop_time_update", "not-allowed",
+                        f"a {run.relationship} trip does not run, so it has no stop_time_update; they are left out",
+                        f"{run.relationship} の便は運行しないため、stop_time_update はありません。書きません",
+                        level="warning")
+    else:
+        updates = _stop_time_updates(ctx, tu, where, run, gtfs_id[1])
     if updates:
         entity["stopTimeUpdates"] = updates
     elif run.relationship not in NO_STOPS:
@@ -113,25 +122,37 @@ def _entity(ctx: Context, tu, where: str, header_time: int | None) -> dict | Non
 
 
 def _first_time(tu) -> int | None:
-    """The first time of the update's stops: the moment to find the service day by, without a timestamp."""
+    """The first time of the update's stops: the moment to find the service day by, without a timestamp.
+
+    Only stops that are written count: one without stop_sequence, or a time no date can hold, is skipped.
+    """
     for update in tu.stop_time_update:
+        if not update.HasField("stop_sequence"):
+            continue
         for name in ("arrival", "departure"):
-            if update.HasField(name) and getattr(update, name).HasField("time"):
-                return getattr(update, name).time
+            event = getattr(update, name)
+            if update.HasField(name) and event.HasField("time") and iso_time(event.time) is not None:
+                return event.time
     return None
 
 
 def _stop_time_updates(ctx: Context, tu, where: str, run, service_day: str) -> list[dict]:
+    # NEW and REPLACEMENT trips have their own schedule (scheduled_time), not stop_times.txt's; ADDED
+    # trips are not in it either.
     own_stops = run.relationship in OWN_STOPS
-    stops = None if run.relationship in ("NEW", "ADDED") else ctx.timetable.stops(run.trip_id)
+    stops = None if own_stops or run.relationship == "ADDED" else ctx.timetable.stops(run.trip_id)
+    timed = stops is not None  # whether stop_times.txt gives this run's scheduled times
     shift = 0  # for a trip in frequencies.txt: from the timetable's first departure to this run's start
-    origin = ctx.timetable.first_departure(run.trip_id) if stops else None
-    if origin is not None and run.start_time and \
-            run.trip_id in (ctx.static_ids("frequencies.txt", "trip_id") or set()):
-        shift = seconds(run.start_time) - origin
+    if stops and run.start_time and run.trip_id in (ctx.static_ids("frequencies.txt", "trip_id") or set()):
+        origin = ctx.timetable.first_departure(run.trip_id)
+        if origin is None:
+            timed = False  # the run's start is not known in the timetable: its times are a template only
+        else:
+            shift = seconds(run.start_time) - origin
     base = midnight(datetime.date.fromisoformat(service_day))
     missing: Counter[str] = Counter()  # field → events without it
     derived: Counter[str] = Counter()  # field → events where it was worked out
+    why: set[str] = set()  # "unscheduled": one of delay and time, no scheduled time; "neither": both missing
     out: list[dict] = []
     for index, update in enumerate(tu.stop_time_update):
         here = f"{where}: trip_update.stop_time_update[{index}]"
@@ -163,8 +184,6 @@ def _stop_time_updates(ctx: Context, tu, where: str, run, service_day: str) -> l
             ctx.problem(f"{here}.stop_id", "required-missing",
                         f"stop_id is required for a {run.relationship} trip",
                         f"{run.relationship} の便では stop_id が必須です")
-        if own_stops and scheduled is not None and (not update.stop_id or scheduled.stop_id != update.stop_id):
-            scheduled = None  # a REPLACEMENT stop that is not the timetable's: no scheduled time to work from
         relationship = enum_name(update, "schedule_relationship") if update.HasField("schedule_relationship") \
             else "SCHEDULED"
         if update.HasField("schedule_relationship"):
@@ -192,9 +211,9 @@ def _stop_time_updates(ctx: Context, tu, where: str, run, service_day: str) -> l
                                 f"{name} is required except for SKIPPED and NO_DATA stops (GTFS-JP)",
                                 f"SKIPPED と NO_DATA の停留所を除き、{name} は必須です（GTFS-JP）")
                 continue
-            planned = getattr(scheduled, name) if scheduled is not None else None
+            planned = getattr(scheduled, name) if scheduled is not None and timed else None
             event = _event(ctx, f"{here}.{name}", getattr(update, name),
-                           None if planned is None else base + planned + shift, own_stops, missing, derived)
+                           None if planned is None else base + planned + shift, own_stops, missing, derived, why)
             if event:
                 item[name] = event
         out.append(item)
@@ -202,24 +221,33 @@ def _stop_time_updates(ctx: Context, tu, where: str, run, service_day: str) -> l
     if derived:
         fields = " and ".join(f"{field} at {count} stop events" for field, count in sorted(derived.items()))
         fields_ja = "、".join(f"{count} か所の {field}" for field, count in sorted(derived.items()))
+        source = "scheduled_time" if own_stops else "stop_times.txt"
         ctx.problem(f"{where}: trip_update.stop_time_update", "derived",
-                    f"the feed leaves out {fields}, which GTFS-JP requires; worked out from the scheduled times in "
-                    "stop_times.txt (time = scheduled time + delay)",
-                    f"GTFS-JP で必須の {fields_ja} がフィードにありません。stop_times.txt の時刻から求めました"
-                    "（time = 時刻表の時刻 + delay）", level="warning")
+                    f"the feed leaves out {fields}, which GTFS-JP requires; worked out from the scheduled times "
+                    f"({source}; time = scheduled time + delay)",
+                    f"GTFS-JP で必須の {fields_ja} がフィードにありません。予定時刻（{source}）から求めました"
+                    "（time = 予定時刻 + delay）", level="warning")
     if missing:
         fields = " and ".join(f"{field} at {count} stop events" for field, count in sorted(missing.items()))
         fields_ja = "、".join(f"{count} か所の {field}" for field, count in sorted(missing.items()))
-        why = why_ja = ""
-        if missing.keys() & {"delay", "time"}:
-            if ctx.static is None:
-                why = " (with --static, delay and time are worked out from each other)"
-                why_ja = "（--static があれば、delay と time は片方から求めます）"
+        reasons = []
+        if "unscheduled" in why:
+            if own_stops:
+                reasons.append(("without scheduled_time, delay and time cannot be worked out from each other",
+                                "scheduled_time が無いと、delay と time を片方から求められません"))
+            elif ctx.static is None:
+                reasons.append(("with --static, delay and time are worked out from each other",
+                                "--static があれば、delay と time は片方から求めます"))
             else:
-                why = " (stop_times.txt has no scheduled time there to work it out from)"
-                why_ja = "（stop_times.txt にそこの時刻が無く、求められません）"
+                reasons.append(("stop_times.txt has no scheduled time for this run there to work it out from",
+                                "stop_times.txt にこの運行のそこの時刻が無く、求められません"))
+        if "neither" in why:
+            reasons.append(("a stop event with neither delay nor time has nothing to work them out from",
+                            "delay も time も無い停車イベントは、求める元がありません"))
+        why_en = f" ({'; '.join(en for en, _ in reasons)})" if reasons else ""
+        why_ja = f"（{'。'.join(ja for _, ja in reasons)}）" if reasons else ""
         ctx.problem(f"{where}: trip_update.stop_time_update", "required-missing",
-                    f"the feed leaves out {fields}, which GTFS-JP requires{why}",
+                    f"the feed leaves out {fields}, which GTFS-JP requires{why_en}",
                     f"GTFS-JP で必須の {fields_ja} がフィードにありません{why_ja}")
 
     ordered_out = sorted(out, key=lambda item: item["stopSequence"])
@@ -239,14 +267,18 @@ def _stop_time_updates(ctx: Context, tu, where: str, run, service_day: str) -> l
 
 
 def _event(ctx: Context, where: str, event, scheduled: int | None, own_stops: bool,
-           missing: Counter, derived: Counter) -> dict:
+           missing: Counter, derived: Counter, why: set[str]) -> dict:
     """A StopTimeEvent: delay and time (one worked out from the other with ``scheduled``), uncertainty."""
     out: dict = {}
     reported = set()  # fields left out with a problem of their own
     if event.HasField("scheduled_time"):
         if own_stops:
             text = iso_time(event.scheduled_time)
-            if text is not None:
+            if text is None:
+                ctx.problem(f"{where}.scheduled_time", "out-of-range",
+                            f"scheduled_time {event.scheduled_time} is not a time that can be written; it is left out",
+                            f"scheduled_time {event.scheduled_time} は日時として書けない値です。書きません")
+            else:
                 out["scheduledTime"] = text
                 scheduled = event.scheduled_time
         else:
@@ -267,6 +299,11 @@ def _event(ctx: Context, where: str, event, scheduled: int | None, own_stops: bo
         elif time is None and delay is not None and iso_time(scheduled + delay) is not None:
             time = scheduled + delay
             derived["time"] += 1
+    if delay is None and time is None:
+        if "time" not in reported:
+            why.add("neither")
+    elif delay is None or time is None:
+        why.add("unscheduled")
     if delay is not None:
         out["delay"] = delay
     if time is not None:

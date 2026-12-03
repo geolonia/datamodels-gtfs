@@ -16,6 +16,7 @@ from ..feed import Feed
 from .context import JST
 
 TIME = re.compile(r"\s*([0-9]{1,2}):([0-5][0-9]):([0-5][0-9])\s*")
+DATE = re.compile(r"[0-9]{8}")
 # A run further than this from the update's time is not the run the update is about.
 MAX_DISTANCE = 12 * 3600
 DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
@@ -31,6 +32,9 @@ def seconds(text: str | None) -> int | None:
 
 
 def gtfs_date(text: str | None) -> datetime.date | None:
+    """A GTFS date YYYYMMDD; None for anything else (strptime alone would take 2026123 as 2026-12-03)."""
+    if not DATE.fullmatch(text or ""):
+        return None
     try:
         return datetime.datetime.strptime(text or "", "%Y%m%d").date()
     except ValueError:
@@ -143,7 +147,8 @@ class Timetable:
         The candidates are the day of ``when`` in JST and the days before and after (a run after midnight
         belongs to the day before; one starting just before midnight, to the next). Of the days the trip's
         service runs on, the one whose run is nearest ``when`` wins; ``start_time`` (seconds) is the start of
-        a run of a trip in frequencies.txt. None when no run on those days is within 12 hours of ``when``.
+        a run of a trip in frequencies.txt. None when no run on those days is within 12 hours of ``when``, or
+        when stop_times.txt has no times for the trip.
         """
         service_id = self.service_id(trip_id)
         if service_id is None or not self.knows_service_days():
@@ -158,7 +163,7 @@ class Timetable:
             return None
         span = self.span(trip_id)
         if span is None:
-            return days[0]
+            return None  # no scheduled times: nothing to measure the 12 hours by
         first, last = span
         if start_time is not None:
             origin = self.first_departure(trip_id)

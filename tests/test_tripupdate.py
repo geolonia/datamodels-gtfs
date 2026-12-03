@@ -299,7 +299,7 @@ def test_odd_timetables_and_times(make_feed):
         tu.trip.schedule_relationship = 5  # REPLACEMENT
         stop(tu, 5, {"delay": 60, "uncertainty": 0}, {"delay": 60, "uncertainty": 0}, stop_id="12_1")
 
-    def canceled(tu):  # a bare stop of a CANCELED trip needs no arrival or departure
+    def canceled(tu):  # a CANCELED trip does not run: its stops are left out, with a warning
         tu.trip.trip_id = "weekday_0805_2"
         tu.trip.start_date = "20260716"
         tu.trip.schedule_relationship = 3
@@ -323,5 +323,79 @@ def test_odd_timetables_and_times(make_feed):
         ("required-missing", "entity b: trip_update.stop_time_update", "error"),
         ("derived", "entity c: trip_update.stop_time_update", "warning"),
         ("required-missing", "entity d: trip_update.stop_time_update", "error"),
+        ("not-allowed", "entity e: trip_update.stop_time_update", "warning"),
         ("no-key", "entity f: trip_update.trip.start_date", "error"),
     ]
+    assert "stopTimeUpdates" not in by_trip["weekday_0805_2:2026-07-16"]
+
+
+# From CodeRabbit
+
+def test_coderabbit_findings(make_feed):
+    static = STATIC | {
+        "trips.txt": STATIC["trips.txt"] + "2,平日,F3\n2,休日,weekday_only_tomorrow\n2,平日,no_times\n",
+        "calendar.txt": CALENDAR + "休日,0,0,0,0,0,1,1,20260401,20270331\n",
+        "calendar_dates.txt": "service_id,date,exception_type\n平日,2026715,2\n",  # not a date: ignored
+        "stop_times.txt": STATIC["stop_times.txt"] + "F3,,,12_2,1\nF3,08:05:00,08:05:00,12_1,2\n",
+        "frequencies.txt": STATIC["frequencies.txt"] + "F3,08:00:00,10:00:00,600\n",
+    }
+
+    def replacement(tu):  # the timetable's stop 5 is 12_2 at 08:19, but a REPLACEMENT trip has its own times
+        tu.trip.trip_id = "weekday_0805_2"
+        tu.trip.start_date = "20260716"
+        tu.trip.schedule_relationship = 5
+        stop(tu, 5, {"time": MIDNIGHT + 86400 + 8 * 3600 + 26 * 60, "uncertainty": 0},
+             {"time": MIDNIGHT + 86400 + 8 * 3600 + 26 * 60, "uncertainty": 0}, stop_id="12_2")
+
+    def unknown_start(tu):  # F3's first stop has no time: the 08:05 of stop 2 is no base for the 09:10 run
+        tu.trip.trip_id = "F3"
+        tu.trip.start_date = "20260715"
+        tu.trip.start_time = "09:10:00"
+        stop(tu, 2, {"delay": 0, "uncertainty": 0}, {"delay": 0, "uncertainty": 0})
+
+    def no_times(tu):  # no stop_times.txt rows: no service day without start_date (on 15 July, not 14)
+        tu.trip.trip_id = "no_times"
+        tu.timestamp = EXAMPLE_TIME
+        stop(tu, 1, {"delay": 0, "time": EXAMPLE_TIME, "uncertainty": 0},
+             {"delay": 0, "time": EXAMPLE_TIME, "uncertainty": 0})
+
+    def skipped_stop_first(tu):  # the stop without stop_sequence (left out) does not pick the service day
+        tu.trip.trip_id = "weekday_0805_2"
+        stop(tu, None, {"delay": 0, "time": MIDNIGHT - 86400 + 8 * 3600, "uncertainty": 0})
+        stop(tu, 5, {"delay": 60, "time": MIDNIGHT + 8 * 3600 + 20 * 60, "uncertainty": 0},
+             {"delay": 60, "time": MIDNIGHT + 8 * 3600 + 20 * 60, "uncertainty": 0})
+
+    def new_trip(tu):  # time from scheduled_time + delay; a scheduled_time no date can hold; no delay or time
+        tu.trip.trip_id = "N1"
+        tu.trip.route_id = "2"
+        tu.trip.start_date = "20260715"
+        tu.trip.schedule_relationship = 8
+        tu.timestamp = EXAMPLE_TIME
+        stop(tu, 1, {"delay": 60, "uncertainty": 0, "scheduled_time": EXAMPLE_TIME},
+             {"delay": 60, "uncertainty": 0, "scheduled_time": 2**62}, stop_id="12_2")
+        stop(tu, 2, {"uncertainty": 0, "scheduled_time": EXAMPLE_TIME},
+             {"uncertainty": 0, "scheduled_time": EXAMPLE_TIME}, stop_id="12_1")
+
+    entities, problems = run(feed(("a", replacement), ("b", unknown_start), ("c", no_times),
+                                  ("d", skipped_stop_first), ("e", new_trip)), make_feed(static))
+    by_id = {e["id"].split(":", 4)[4]: e for e in entities}
+    assert sorted(by_id) == ["F3:2026-07-15:09:10:00", "N1:2026-07-15", "weekday_0805_2:2026-07-15",
+                             "weekday_0805_2:2026-07-16"]
+    assert "delay" not in by_id["weekday_0805_2:2026-07-16"]["stopTimeUpdates"][0]["arrival"]
+    assert "time" not in by_id["F3:2026-07-15:09:10:00"]["stopTimeUpdates"][0]["arrival"]
+    new = by_id["N1:2026-07-15"]["stopTimeUpdates"]
+    assert new[0]["arrival"]["time"] == "2026-07-15T08:23:35+09:00" and "time" not in new[0]["departure"]
+    by_problem = {(p.code, p.column): p for p in problems}
+    assert sorted(by_problem) == sorted([
+        ("required-missing", "entity a: trip_update.stop_time_update"),
+        ("required-missing", "entity b: trip_update.stop_time_update"),
+        ("no-key", "entity c: trip_update.trip.start_date"),
+        ("required-missing", "entity d: trip_update.stop_time_update[0].stop_sequence"),
+        ("out-of-range", "entity e: trip_update.stop_time_update[0].departure.scheduled_time"),
+        ("derived", "entity e: trip_update.stop_time_update"),
+        ("required-missing", "entity e: trip_update.stop_time_update"),
+    ])
+    assert "scheduled_time" in by_problem[("required-missing", "entity a: trip_update.stop_time_update")].en
+    assert "(scheduled_time;" in by_problem[("derived", "entity e: trip_update.stop_time_update")].en
+    neither = by_problem[("required-missing", "entity e: trip_update.stop_time_update")].en
+    assert "neither delay nor time" in neither and "without scheduled_time" in neither

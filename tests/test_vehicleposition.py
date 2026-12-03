@@ -130,7 +130,9 @@ def test_key_without_vehicle_id(make_feed):
         ("no-key", "entity d: vehicle.trip.start_date", "error"),  # no calendar to give the service day
     ]
     calendar = {"calendar.txt": "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,"
-                                "end_date\n平日,1,1,1,1,1,0,0,20260401,20270331\n"}
+                                "end_date\n平日,1,1,1,1,1,0,0,20260401,20270331\n",
+                "stop_times.txt": "trip_id,arrival_time,departure_time,stop_id,stop_sequence\n"
+                                  "weekday_0805_2,08:19:00,08:19:00,12_2,5\n"}
     (entity,), problems = run(feed(("d", no_date)), make_feed(STATIC | calendar))
     assert entity["id"] == f"urn:ngsi-ld:VehiclePosition:{KEY}:weekday_0805_2:2026-07-15"  # from the calendar
     assert "tripStartDate" not in entity and len(problems) == 0
