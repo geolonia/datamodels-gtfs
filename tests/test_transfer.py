@@ -93,8 +93,8 @@ def test_row_problems(make_feed):
         ("required-missing", 5, "to_trip_id", "error"),
         ("not-allowed", 6, "transfer_type", "error"),
         ("not-allowed", 6, "min_transfer_time", "error"),
-        ("duplicate-id", 7, ", ".join(("from_stop_id", "to_stop_id", "from_trip_id", "to_trip_id",
-                                       "from_route_id", "to_route_id")), "error"),
+        ("duplicate-id", 7, "the hash of " + ", ".join(("from_stop_id", "to_stop_id", "from_trip_id",
+                                                        "to_trip_id", "from_route_id", "to_route_id")), "error"),
         ("not-allowed", 8, "from_stop_id", "error"),
         ("not-allowed", 9, "from_stop_id", "error"),
         ("not-allowed", 10, "from_route_id", "error"),
@@ -127,10 +127,26 @@ def test_location_types_as_numbers(make_feed):
              "S1,重複,35.0,139.0,2,\n")       # a repeated stop_id: the first row counts
     path = make_feed({"stops.txt": stops, "routes.txt": ROUTES, "trips.txt": TRIPS, "transfers.txt": HEADER +
                       "S1,P1,,,,,1,\n"         # 2: fine
-                      "X1,P1,,,,,0,\n"         # 3: fine here
-                      "S1,P1,,,T1,T2,4,\n"})   # 4: a station with transfer_type 4
+                      "X1,P1,,,,,0,\n"         # 3: x is reported once, as Stop is not converted
+                      "S1,P1,,,T1,T2,4,\n"     # 4: a station with transfer_type 4
+                      "P1,X1,,,,,0,\n"})       # 5: X1 again: not reported again
     _, problems = run(path)
-    assert found(problems) == [("not-allowed", 4, "from_stop_id", "error")]
+    assert found(problems) == [("not-integer", 3, "from_stop_id", "error"),
+                               ("not-allowed", 4, "from_stop_id", "error")]
+    problems = Problems()
+    with Feed(path) as f:
+        list(convert(f, KEY, ["Stop", "Transfer"], False, problems))
+    # With Stop converted too, the stop's own row reports it; nothing more from transfers.txt
+    assert [(p.code, p.file) for p in problems if p.code == "not-integer"] == [("not-integer", "stops.txt")]
+
+
+def test_duplicate_by_id(make_feed):
+    # Two different keys that join to the same text: the second is a duplicate, not a second entity.
+    path = make_feed({"transfers.txt": HEADER
+                      + "A\x1fB,C,,,,,0,\n" "A,B\x1fC,,,,,0,\n"})
+    entities, problems = run(path)
+    assert len(entities) == 1
+    assert [(p.code, p.line) for p in problems if p.code == "duplicate-id"] == [("duplicate-id", 3)]
 
 
 def test_invalid_transfer_type_skips_the_rules(make_feed):

@@ -29,6 +29,7 @@ def convert(feed: Feed, feed_key: str, types: Iterable[str] | None = None, norma
     if unknown:
         raise ValueError(f"unknown type(s): {', '.join(unknown)}; known: {', '.join(TYPES)}")
     ctx = Context.open(feed, feed_key, problems, strict)
+    ctx.selected = set(selected)
     for name in TYPES:
         if name not in selected:
             continue
