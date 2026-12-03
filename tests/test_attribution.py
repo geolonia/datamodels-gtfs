@@ -90,3 +90,18 @@ def test_rows_of_one_organisation_without_id(make_feed):
                                         ",,,,会社,1,,,,,\n"}))
     assert len(entities) == 2 and entities[0]["id"] != entities[1]["id"]
     assert found(problems) == [("duplicate-id", 4, "the hash of the row", "error")]
+
+
+# From the self-review
+
+def test_three_scopes_and_translation_by_value(make_feed):
+    path = make_feed({"agency.txt": AGENCY, "routes.txt": ROUTES,
+                      "trips.txt": "route_id,service_id,trip_id\nR1,平日,T1\n",
+                      "attributions.txt": HEADER + ",A1,R1,T1,会社,01,,,,,\n",
+                      "translations.txt": "table_name,field_name,language,translation,record_id,record_sub_id,"
+                      "field_value\nattributions,organization_name,en,Company,,,会社\n"})
+    entities, problems = run(path)
+    assert set(entities[0]) == {"id", "type", "agency", "label", "isProducer"}
+    assert entities[0]["label"] == {"languageMap": {"ja": "会社", "en": "Company"}}
+    assert entities[0]["isProducer"] is True
+    assert found(problems) == [("not-allowed", 2, "route_id", "error"), ("not-allowed", 2, "trip_id", "error")]
