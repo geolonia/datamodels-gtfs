@@ -166,8 +166,9 @@ def test_bad_feed_key(make_feed):
 
 def test_schema_catches_bad_values(make_feed, schemas):
     path = make_feed({"agency.txt": AGENCY_HEADER + "A1,X,https://example.jp/,Asia/Tokyo,ja,0120 000 000,,\n"})
-    (kv,), _ = run(path)
-    assert any(e.startswith("telephone:") for e in errors(kv, schemas))
+    (kv,), problems = run(path)
+    assert [(p.code, p.column) for p in problems] == [("bad-format", "agency_phone")]
+    assert any(e.startswith("telephone:") for e in errors({**kv, "telephone": "0120 000 000"}, schemas))
 
 
 def test_cli_static_and_validate(tmp_path, capsys):
@@ -177,15 +178,22 @@ def test_cli_static_and_validate(tmp_path, capsys):
     problems_json = tmp_path / "problems.json"
     code = main(["--lang", "ja", "static", str(FIXTURES / "toei-train"), "--feed-key", "8000020130001-toeitrain",
                  "--normalized", "-o", str(out), "--problems-json", str(problems_json)])
-    assert code == 0
-    assert "1 件のエンティティ" in capsys.readouterr().err
-    (entity,) = [json.loads(line) for line in out.read_text("utf-8").splitlines()]
-    assert entity["type"] == "Agency"
-    assert json.loads(problems_json.read_text("utf-8")) == []
+    # Toei gives no kana reading (ja-Hrkt) of its station names, which GTFS-JP and the schema require
+    assert code == 1
+    assert "157 件のエンティティ、エラー 149 件、警告 4 件" in capsys.readouterr().err
+    entities = [json.loads(line) for line in out.read_text("utf-8").splitlines()]
+    assert [e["type"] for e in entities[:2]] == ["FeedInfo", "Agency"]
+    assert {e["type"] for e in entities} == {"FeedInfo", "Agency", "Stop", "Route"}
+    reported = json.loads(problems_json.read_text("utf-8"))
+    assert {p["code"] for p in reported} == {"reading-missing", "default-filled"}
+    assert [p["line"] for p in reported if p["code"] == "default-filled"] == [2, 3, 4, 5]
 
+    # the schema finds the same 149 stops, and nothing else
     code = main(["--lang", "en", "validate", str(out), "--schemas", str(FIXTURES.parent / "schemas")])
-    assert code == 0
-    assert "0 of 1 entities" in capsys.readouterr().err
+    assert code == 1
+    err = capsys.readouterr().err
+    assert "149 of 157 entities" in err
+    assert err.count("label: 'ja-Hrkt' is a required property") == 149
 
 
 def test_cli_errors_exit_1(make_feed, capsys):

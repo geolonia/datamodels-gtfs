@@ -1,0 +1,251 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://datamodels.jp/schema/transit/Route/v1.1.0.json",
+  "title": "Route",
+  "description": "One row of routes.txt of a GTFS-JP feed (version 4.0): a route as riders know it as one service, usually by its route name",
+  "x-version": "1.1.0",
+  "x-license-url": "https://datamodels.jp/LICENSE-CONTENT",
+  "x-model-tags": "transit, GTFS, GTFS-JP, route, line, Japan",
+  "x-derived-from": "https://www.mlit.go.jp/commmmons/document/007/",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uri",
+      "description": "Entity id (URN)"
+    },
+    "type": {
+      "type": "string",
+      "const": "Route",
+      "description": "Entity type"
+    },
+    "@context": {
+      "description": "JSON-LD context of the entity, optional: a context URL or a list of context URLs",
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uri"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "minItems": 1
+        }
+      ]
+    },
+    "routeId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "GTFS route id (route_id), unique within the feed",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/routeId"
+    },
+    "agency": {
+      "type": "string",
+      "format": "uri",
+      "description": "The agency that runs the route (agency_id); required in GTFS-JP",
+      "x-ngsi": {
+        "type": "Relationship",
+        "target": "https://datamodels.jp/ns/transit/Agency"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/agency"
+    },
+    "routeShortName": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "required": [
+        "ja"
+      ],
+      "description": "Short name or route number of the route (route_short_name, such as 東16), per language. This or routeLongName is required",
+      "x-ngsi": {
+        "type": "LanguageProperty"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/routeShortName"
+    },
+    "routeLongName": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "required": [
+        "ja"
+      ],
+      "description": "Name of the route (route_long_name), per language. This or routeShortName is required",
+      "x-ngsi": {
+        "type": "LanguageProperty"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/routeLongName"
+    },
+    "routeDesc": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Note about the route (route_desc), per language",
+      "x-ngsi": {
+        "type": "LanguageProperty"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/routeDesc"
+    },
+    "routeType": {
+      "type": "integer",
+      "enum": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        11,
+        12
+      ],
+      "description": "Kind of transport (route_type): 0 tram or light rail, 1 subway, 2 rail (other than the other kinds), 3 bus or demand-responsive transport (not trolleybus), 4 ferry, 5 cable tram, 6 aerial lift, 7 funicular, 11 trolleybus, 12 monorail",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/routeType"
+    },
+    "url": {
+      "type": "string",
+      "format": "uri",
+      "description": "URL of a web page about this route (route_url)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://schema.org/url"
+    },
+    "routeColor": {
+      "type": "string",
+      "pattern": "^[0-9A-Fa-f]{6}$",
+      "description": "Colour of the route (route_color, 6 hex digits without #); comes with routeTextColor, one without the other is not allowed",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/routeColor"
+    },
+    "routeTextColor": {
+      "type": "string",
+      "pattern": "^[0-9A-Fa-f]{6}$",
+      "description": "Colour of text drawn on the route colour (route_text_color, 6 hex digits); comes with routeColor, one without the other is not allowed",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/routeTextColor"
+    },
+    "routeSortOrder": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Order in which to list the routes (route_sort_order); smaller first",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/routeSortOrder"
+    },
+    "continuousPickup": {
+      "type": "integer",
+      "enum": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "description": "Whether riders can board anywhere along the path (continuous_pickup): 0 yes, 1 no, 2 phone the agency first, 3 tell the driver",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/continuousPickup"
+    },
+    "continuousDropOff": {
+      "type": "integer",
+      "enum": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "description": "Whether riders can alight anywhere along the path (continuous_drop_off): 0 yes, 1 no, 2 phone the agency first, 3 tell the driver",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/continuousDropOff"
+    },
+    "cemvSupport": {
+      "type": "integer",
+      "enum": [
+        0,
+        1,
+        2
+      ],
+      "description": "Whether fares can be paid with contactless EMV cards or mobile devices (cemv_support): 0 no information, 1 accepted, 2 not accepted",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/cemvSupport"
+    },
+    "jpParentRouteId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Id or name of the direction group (方面) that groups routes (jp_parent_route_id, a GTFS-JP extension)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/jpParentRouteId"
+    }
+  },
+  "required": [
+    "id",
+    "type",
+    "routeId",
+    "agency",
+    "routeType"
+  ],
+  "allOf": [
+    {
+      "anyOf": [
+        {
+          "required": [
+            "routeShortName"
+          ]
+        },
+        {
+          "required": [
+            "routeLongName"
+          ]
+        }
+      ]
+    }
+  ],
+  "dependentRequired": {
+    "routeColor": [
+      "routeTextColor"
+    ],
+    "routeTextColor": [
+      "routeColor"
+    ]
+  },
+  "additionalProperties": false
+}

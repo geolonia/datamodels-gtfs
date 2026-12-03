@@ -1,0 +1,9 @@
+stop_id,stop_code,stop_name,stop_desc,stop_lat,stop_lon,zone_id,stop_url,location_type,parent_station,stop_timezone,wheelchair_boarding,platform_code,stop_access
+0001,,愛育クリニック前,,35.653697,139.726017,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=1,1,,,,,
+0001-01,,愛育クリニック前,,35.653697,139.726017,0001-01,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=1,0,0001,,,,1
+0001-02,,愛育クリニック前,,35.654095,139.726541,0001-02,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=1,0,0001,,,,1
+2604,,池袋サンシャインシティ,,35.728778,139.72111,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=2604,1,,,,,
+2604-01,,池袋サンシャインシティ,,35.728778,139.72111,2604-01,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=2604,0,2604,,,,0
+2604-02,,池袋サンシャインシティ,,35.728088,139.720082,2604-02,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=2604,0,2604,,,,0
+2604-e1,,池袋サンシャインシティ,,35.728744,139.7212,,,2,2604,,,,
+2604-e2,,池袋サンシャインシティ,,35.727916,139.720084,,,2,2604,,,,

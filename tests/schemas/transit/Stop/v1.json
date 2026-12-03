@@ -1,0 +1,307 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://datamodels.jp/schema/transit/Stop/v1.1.0.json",
+  "title": "Stop",
+  "description": "One row of stops.txt of a GTFS-JP feed (version 4.0): a platform or pole where riders board (locationType 0), a station or the point that groups the poles of a stop (1), an entrance (2), a node inside a station (3) or a boarding area (4). Names carry the kana reading (ja-Hrkt) from translations.txt",
+  "x-version": "1.1.0",
+  "x-license-url": "https://datamodels.jp/LICENSE-CONTENT",
+  "x-model-tags": "transit, GTFS, GTFS-JP, stop, bus stop, station, Japan",
+  "x-derived-from": "https://www.mlit.go.jp/commmmons/document/007/",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uri",
+      "description": "Entity id (URN)"
+    },
+    "type": {
+      "type": "string",
+      "const": "Stop",
+      "description": "Entity type"
+    },
+    "@context": {
+      "description": "JSON-LD context of the entity, optional: a context URL or a list of context URLs",
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uri"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "minItems": 1
+        }
+      ]
+    },
+    "stopId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "GTFS stop id (stop_id), unique within the feed",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/stopId"
+    },
+    "stopCode": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Station or stop number shown to riders (stop_code, such as S5)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/stopCode"
+    },
+    "label": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "required": [
+        "ja",
+        "ja-Hrkt"
+      ],
+      "description": "Name of the stop, station or port (stop_name), per language; ja and the kana reading (ja-Hrkt) are required, the reading and English (en) come from translations.txt. Required for locationType 0, 1 and 2",
+      "x-ngsi": {
+        "type": "LanguageProperty"
+      },
+      "x-iri": "http://www.w3.org/2000/01/rdf-schema#label"
+    },
+    "ttsStopName": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Name for text-to-speech (tts_stop_name); not needed in GTFS-JP, where the reading is the ja-Hrkt of label",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/ttsStopName"
+    },
+    "stopDesc": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "More about the stop (stop_desc), per language",
+      "x-ngsi": {
+        "type": "LanguageProperty"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/stopDesc"
+    },
+    "location": {
+      "$ref": "https://datamodels.jp/schema/common/Geometry/v1.0.0.json",
+      "properties": {
+        "type": {
+          "const": "Point"
+        }
+      },
+      "description": "Position (a point, stop_lon and stop_lat); required for locationType 0, 1 and 2",
+      "x-ngsi": {
+        "type": "GeoProperty",
+        "model": "https://datamodels.jp/ns/common/Geometry"
+      },
+      "x-iri": "https://uri.etsi.org/ngsi-ld/location"
+    },
+    "zoneId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Fare zone id (zone_id), on platforms (locationType 0) only; originId, destinationId and containsId of FareRule refer to it",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/zoneId"
+    },
+    "url": {
+      "type": "string",
+      "format": "uri",
+      "description": "URL of a web page about this stop (stop_url)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://schema.org/url"
+    },
+    "locationType": {
+      "type": "integer",
+      "enum": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "description": "Kind of location (location_type): 0 platform or pole, 1 station or terminal, or the point that groups road-side poles (parent station), 2 entrance or exit, 3 generic node, 4 boarding area. Required in GTFS-JP (an empty GTFS value is 0)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/locationType"
+    },
+    "parentStation": {
+      "type": "string",
+      "format": "uri",
+      "description": "The parent station (parent_station): for a platform (0) the station it belongs to, if any; required for 2 and 3, and for 4 the platform; never on a station (1)",
+      "x-ngsi": {
+        "type": "Relationship",
+        "target": "https://datamodels.jp/ns/transit/Stop"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/parentStation"
+    },
+    "stopTimezone": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Time zone of the stop (stop_timezone); not needed in GTFS-JP",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/stopTimezone"
+    },
+    "wheelchairBoarding": {
+      "type": "integer",
+      "enum": [
+        0,
+        1,
+        2
+      ],
+      "description": "Wheelchair boarding (wheelchair_boarding): 0 no information (inherited from the parent), 1 possible or an accessible path exists, 2 not possible or no accessible path",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/wheelchairBoarding"
+    },
+    "platformCode": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Platform number or letter (platform_code)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/platformCode"
+    },
+    "stopAccess": {
+      "type": "integer",
+      "enum": [
+        0,
+        1
+      ],
+      "description": "Whether the platform is reached directly from the street (stop_access): 0 through the station's entrances, 1 directly. Only on platforms (0) with a parent station",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/stopAccess"
+    }
+  },
+  "required": [
+    "id",
+    "type",
+    "stopId",
+    "locationType"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "locationType": {
+            "enum": [
+              0,
+              1,
+              2
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "label",
+          "location"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "locationType": {
+            "enum": [
+              2,
+              3,
+              4
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "parentStation"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "locationType": {
+            "const": 1
+          }
+        }
+      },
+      "then": {
+        "not": {
+          "required": [
+            "parentStation"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "locationType": {
+            "enum": [
+              1,
+              2,
+              3,
+              4
+            ]
+          }
+        }
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "zoneId"
+              ]
+            },
+            {
+              "required": [
+                "stopAccess"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "stopAccess"
+        ]
+      },
+      "then": {
+        "required": [
+          "parentStation"
+        ]
+      }
+    }
+  ],
+  "additionalProperties": false
+}

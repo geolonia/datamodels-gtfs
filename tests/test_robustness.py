@@ -132,8 +132,12 @@ def test_feed_language_is_normalized(make_feed):
 
 def test_validate_checks_uri_format(make_feed, schemas):
     path = make_feed({"agency.txt": AGENCY_HEADER + "A1,X,not a uri,Asia/Tokyo,ja,,,\n"})
-    (entity,), _ = run(path)
-    assert any(e.startswith("url:") for e in errors(entity, schemas))
+    (entity,), problems = run(path)
+    # reported at conversion with the feed's line, and left out
+    assert [(p.code, p.line, p.column) for p in problems] == [("bad-format", 2, "agency_url")]
+    assert "url" not in entity
+    # the schema checks the format too
+    assert any(e.startswith("url:") for e in errors({**entity, "url": "not a uri"}, schemas))
 
 
 @pytest.mark.parametrize("line, words", [

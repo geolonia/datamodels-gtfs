@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://datamodels.jp/schema/transit/FeedInfo/v1.1.0.json",
+  "title": "FeedInfo",
+  "description": "The dataset (feed) as a whole: who publishes it, its language, the days it is valid for and its version, from feed_info.txt of a GTFS-JP feed (version 4.0). Its feedKey is the part every entity id of the feed carries",
+  "x-version": "1.1.0",
+  "x-license-url": "https://datamodels.jp/LICENSE-CONTENT",
+  "x-model-tags": "transit, GTFS, GTFS-JP, feed, Japan",
+  "x-derived-from": "https://www.mlit.go.jp/commmmons/document/007/",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uri",
+      "description": "Entity id (URN)"
+    },
+    "type": {
+      "type": "string",
+      "const": "FeedInfo",
+      "description": "Entity type"
+    },
+    "@context": {
+      "description": "JSON-LD context of the entity, optional: a context URL or a list of context URLs",
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uri"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "minItems": 1
+        }
+      ]
+    },
+    "feedKey": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._~-]+$",
+      "description": "Key that tells this feed apart from others: preferably the publisher's 13-digit corporate number (法人番号), a hyphen and a feed name in ASCII letters and digits (such as 8000020131016-kazaguruma). Entity ids of the feed are urn:ngsi-ld:<Type>:<feedKey>:<GTFS id>. Not a GTFS field",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/feedKey"
+    },
+    "feedPublisherName": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "required": [
+        "ja"
+      ],
+      "description": "Name of the organisation that publishes the data (feed_publisher_name), per language; ja is required, the reading (ja-Hrkt) and English (en) come from translations.txt",
+      "x-ngsi": {
+        "type": "LanguageProperty"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/feedPublisherName"
+    },
+    "feedPublisherUrl": {
+      "type": "string",
+      "format": "uri",
+      "description": "URL of the publishing organisation's website (feed_publisher_url)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/feedPublisherUrl"
+    },
+    "feedLang": {
+      "type": "string",
+      "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
+      "description": "Language of the texts in the feed (feed_lang, a BCP 47 language tag)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/feedLang"
+    },
+    "defaultLang": {
+      "type": "string",
+      "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
+      "description": "Language to use when the rider's language is unknown (default_lang); not needed in GTFS-JP",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/defaultLang"
+    },
+    "feedStartDate": {
+      "type": "string",
+      "format": "date",
+      "description": "First day the data is valid for (feed_start_date); the GTFS YYYYMMDD written as YYYY-MM-DD",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/feedStartDate"
+    },
+    "feedEndDate": {
+      "type": "string",
+      "format": "date",
+      "description": "Last day the data is valid for, included (feed_end_date)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/feedEndDate"
+    },
+    "feedVersion": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Version of the data (feed_version)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/feedVersion"
+    },
+    "feedContactEmail": {
+      "type": "string",
+      "format": "email",
+      "description": "Email address for questions about the data and how it is published (feed_contact_email)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/feedContactEmail"
+    },
+    "feedContactUrl": {
+      "type": "string",
+      "format": "uri",
+      "description": "URL for questions about the data and how it is published, such as a contact form (feed_contact_url)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/feedContactUrl"
+    }
+  },
+  "required": [
+    "id",
+    "type",
+    "feedKey",
+    "feedPublisherName",
+    "feedPublisherUrl",
+    "feedLang",
+    "feedStartDate",
+    "feedEndDate",
+    "feedVersion"
+  ],
+  "additionalProperties": false
+}

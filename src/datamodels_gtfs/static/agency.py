@@ -24,14 +24,15 @@ KINDS = {
     "cemvSupport": "Property",
 }
 
-# Attribute ← column, for the columns copied as text (mapping/gtfs-jp-v4.yaml).
+# Attribute ← (column, format checked at conversion; see Context.copy), for the columns copied as
+# text (mapping/gtfs-jp-v4.yaml).
 TEXT = {
-    "url": "agency_url",
-    "agencyTimezone": "agency_timezone",
-    "agencyLang": "agency_lang",
-    "telephone": "agency_phone",
-    "agencyFareUrl": "agency_fare_url",
-    "email": "agency_email",
+    "url": ("agency_url", "uri"),
+    "agencyTimezone": ("agency_timezone", "timezone"),
+    "agencyLang": ("agency_lang", "language"),
+    "telephone": ("agency_phone", "telephone"),
+    "agencyFareUrl": ("agency_fare_url", "uri"),
+    "email": ("agency_email", "email"),
 }
 
 
@@ -63,9 +64,7 @@ def convert(ctx: Context) -> Iterator[dict]:
         label = ctx.language_map(TABLE, "agency_name", row, record_id=agency_id)
         if label:
             entity["label"] = language_property(label)
-        for attr, column in TEXT.items():
-            if row.get(column) is not None:
-                entity[attr] = row[column]
+        ctx.copy(entity, row, TEXT)
         cemv = ctx.integer(row, "cemv_support", allowed=(0, 1, 2))
         if cemv is not None:
             entity["cemvSupport"] = cemv
