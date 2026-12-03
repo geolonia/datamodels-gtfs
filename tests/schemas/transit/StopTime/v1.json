@@ -1,0 +1,211 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://datamodels.jp/schema/transit/StopTime/v1.1.0.json",
+  "title": "StopTime",
+  "description": "One row of stop_times.txt of a GTFS-JP feed (version 4.0): when one trip arrives at and departs from one stop, and whether riders may board and alight there. Times are GTFS times of the service day and may be 24:00:00 or later",
+  "x-version": "1.1.0",
+  "x-license-url": "https://datamodels.jp/LICENSE-CONTENT",
+  "x-model-tags": "transit, GTFS, GTFS-JP, stop time, timetable, Japan",
+  "x-derived-from": "https://www.mlit.go.jp/commmmons/document/007/",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uri",
+      "description": "Entity id (URN)"
+    },
+    "type": {
+      "type": "string",
+      "const": "StopTime",
+      "description": "Entity type"
+    },
+    "@context": {
+      "description": "JSON-LD context of the entity, optional: a context URL or a list of context URLs",
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uri"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "minItems": 1
+        }
+      ]
+    },
+    "trip": {
+      "type": "string",
+      "format": "uri",
+      "description": "The trip (trip_id)",
+      "x-ngsi": {
+        "type": "Relationship",
+        "target": "https://datamodels.jp/ns/transit/Trip"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/trip"
+    },
+    "arrivalTime": {
+      "type": "string",
+      "pattern": "^[0-9]{2}:[0-5][0-9]:[0-5][0-9]$",
+      "description": "Arrival time (arrival_time) as HH:MM:SS. GTFS times count from 12 hours before noon of the service day, so after midnight they are 24:00:00 or later; H:MM:SS in a file gets a leading zero",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/arrivalTime"
+    },
+    "departureTime": {
+      "type": "string",
+      "pattern": "^[0-9]{2}:[0-5][0-9]:[0-5][0-9]$",
+      "description": "Departure time (departure_time, HH:MM:SS)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/departureTime"
+    },
+    "stop": {
+      "type": "string",
+      "format": "uri",
+      "description": "The stop (stop_id), a platform or pole (locationType 0)",
+      "x-ngsi": {
+        "type": "Relationship",
+        "target": "https://datamodels.jp/ns/transit/Stop"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/stop"
+    },
+    "stopSequence": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Order of the stop within the trip (stop_sequence): increasing along the trip, not necessarily consecutive",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/stopSequence"
+    },
+    "stopHeadsign": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "required": [
+        "ja"
+      ],
+      "description": "Destination shown at this stop (stop_headsign), per language, instead of the trip's tripHeadsign",
+      "x-ngsi": {
+        "type": "LanguageProperty"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/stopHeadsign"
+    },
+    "pickupType": {
+      "type": "integer",
+      "enum": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "description": "Boarding (pickup_type): 0 regular, 1 none, 2 book with the agency, 3 tell the driver",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/pickupType"
+    },
+    "dropOffType": {
+      "type": "integer",
+      "enum": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "description": "Alighting (drop_off_type): 0 regular, 1 none, 2 book with the agency, 3 tell the driver",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/dropOffType"
+    },
+    "continuousPickup": {
+      "type": "integer",
+      "enum": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "description": "Whether riders can board anywhere on the path to the next stop (continuous_pickup): 0 yes, 1 no, 2 phone the agency first, 3 tell the driver; overrides the value of the Route",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/continuousPickup"
+    },
+    "continuousDropOff": {
+      "type": "integer",
+      "enum": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "description": "Whether riders can alight anywhere on the path to the next stop (continuous_drop_off): 0 yes, 1 no, 2 phone the agency first, 3 tell the driver; overrides the value of the Route",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/continuousDropOff"
+    },
+    "shapeDistTraveled": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Distance along the shape from its start to this stop, in metres (shape_dist_traveled)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/shapeDistTraveled"
+    },
+    "timepoint": {
+      "type": "integer",
+      "enum": [
+        0,
+        1
+      ],
+      "description": "Whether the times are exact (timepoint): 0 approximate or interpolated, 1 exact as in the timetable",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/timepoint"
+    }
+  },
+  "required": [
+    "id",
+    "type",
+    "trip",
+    "stop",
+    "stopSequence"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "timepoint": {
+            "const": 1
+          }
+        },
+        "required": [
+          "timepoint"
+        ]
+      },
+      "then": {
+        "required": [
+          "arrivalTime",
+          "departureTime"
+        ]
+      }
+    }
+  ],
+  "additionalProperties": false
+}

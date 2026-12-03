@@ -7,11 +7,11 @@ from collections.abc import Iterable, Iterator
 from ..feed import Feed
 from ..ngsi import normalize
 from ..problems import Problems
-from . import agency, calendar, calendardate, feedinfo, frequency, route, stop, trip
+from . import agency, calendar, calendardate, feedinfo, frequency, route, stop, stoptime, trip
 from .context import Context
 
 # Converters in the order their entities are written. More types follow (#1).
-CONVERTERS = {m.TYPE: m for m in (feedinfo, agency, stop, route, calendar, calendardate, trip, frequency)}
+CONVERTERS = {m.TYPE: m for m in (feedinfo, agency, stop, route, calendar, calendardate, trip, stoptime, frequency)}
 
 TYPES = tuple(CONVERTERS)
 

@@ -12,12 +12,12 @@ JSON Schema では確かめられない GTFS-JP 第4.0版 第2部の規則によ
 
 > **Status: early development.** Converted so far: `feed_info.txt` → FeedInfo, `agency.txt` → Agency,
 > `stops.txt` → Stop, `routes.txt` → Route, `calendar.txt` → Calendar, `calendar_dates.txt` →
-> CalendarDate, `trips.txt` → Trip and `frequencies.txt` → Frequency. The plan and the order of the next types are in
+> CalendarDate, `trips.txt` → Trip, `stop_times.txt` → StopTime and `frequencies.txt` → Frequency. The plan and the order of the next types are in
 > [#1](https://github.com/geolonia/datamodels-gtfs/issues/1).
 >
 > **開発の初期段階です。** 今は `feed_info.txt` → FeedInfo、`agency.txt` → Agency、`stops.txt` → Stop、
 > `routes.txt` → Route、`calendar.txt` → Calendar、`calendar_dates.txt` → CalendarDate、
-> `trips.txt` → Trip、`frequencies.txt` → Frequency を変換します。計画と次に対応する型の順番は
+> `trips.txt` → Trip、`stop_times.txt` → StopTime、`frequencies.txt` → Frequency を変換します。計画と次に対応する型の順番は
 > [#1](https://github.com/geolonia/datamodels-gtfs/issues/1) にあります。
 
 ## Install / インストール
@@ -56,6 +56,11 @@ datamodels-gtfs validate entities.jsonl
   with one agency), the international default is filled in with a `default-filled` warning.
   `--strict` checks at the GTFS-JP level instead: nothing is filled, and each one is a
   `required-missing` error.
+- Rules that span the rows of a trip are checked too: times at the first and last stop, and times
+  and `shape_dist_traveled` along the trip. `stop_times.txt` is read row by row, so memory stays
+  small (the 1.1 million stop times of the Toei bus feed take about 20 seconds and 90 MB). If the
+  rows of a trip are not together in the file, the checks along a trip only see each run of rows,
+  and one warning says so.
 - Problems go to standard error with file, line and column, in English or Japanese (`--lang`, or
   from `LANG`); `--problems-json` also writes them as JSON. Exit codes: 0 when there are no errors
   (warnings only), 1 when the feed has errors (the entities are still written), 2 when the tool
@@ -74,6 +79,10 @@ datamodels-gtfs validate entities.jsonl
 - GTFS-JP では必須で、国際仕様では空にできる値（空の `location_type`、片方だけの路線の色、事業者が
   1 つのフィードでの空の `routes.agency_id`）は、国際仕様の既定値を補い、`default-filled` の警告を
   出します。`--strict` を付けると GTFS-JP の水準で検査し、値を補わずに `required-missing` のエラーにします。
+- 便の行にまたがる規則も確かめます。始発と終着の時刻、便に沿った時刻と `shape_dist_traveled` です。
+  `stop_times.txt` は 1 行ずつ読むので、メモリはあまり使いません（都営バスの 110 万件の停車時刻で
+  約 20 秒、90 MB）。便の行がファイルの中でまとまっていないときは、便に沿った検査は続いた行の中だけで行い、
+  そのことを 1 回だけ警告します。
 - 問題は標準エラーに、ファイル、行、列とともに英語か日本語で出ます（`--lang`、または `LANG`
   から）。`--problems-json` で JSON にも書きます。終了コードは、エラーが無ければ（警告だけなら）0、
   フィードにエラーがあれば 1（エンティティは書きます）、ツールが動けないとき（フィードが無い、

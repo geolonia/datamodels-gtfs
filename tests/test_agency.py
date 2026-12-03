@@ -180,11 +180,11 @@ def test_cli_static_and_validate(tmp_path, capsys):
                  "--normalized", "-o", str(out), "--problems-json", str(problems_json)])
     # Toei gives no kana reading (ja-Hrkt) of its station names, which GTFS-JP and the schema require
     assert code == 1
-    assert "188 件のエンティティ、エラー 149 件、警告 4 件" in capsys.readouterr().err
+    assert "414 件のエンティティ、エラー 149 件、警告 4 件" in capsys.readouterr().err
     entities = [json.loads(line) for line in out.read_text("utf-8").splitlines()]
     assert [e["type"] for e in entities[:2]] == ["FeedInfo", "Agency"]
     assert {e["type"] for e in entities} == {"FeedInfo", "Agency", "Stop", "Route", "Calendar", "CalendarDate",
-                                           "Trip"}
+                                           "Trip", "StopTime"}
     reported = json.loads(problems_json.read_text("utf-8"))
     assert {p["code"] for p in reported} == {"reading-missing", "default-filled"}
     assert [p["line"] for p in reported if p["code"] == "default-filled"] == [2, 3, 4, 5]
@@ -193,7 +193,7 @@ def test_cli_static_and_validate(tmp_path, capsys):
     code = main(["--lang", "en", "validate", str(out), "--schemas", str(FIXTURES.parent / "schemas")])
     assert code == 1
     err = capsys.readouterr().err
-    assert "149 of 188 entities" in err
+    assert "149 of 414 entities" in err
     assert err.count("label: 'ja-Hrkt' is a required property") == 149
 
 
