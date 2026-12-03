@@ -1,0 +1,21 @@
+{
+  "id": "urn:ngsi-ld:VehiclePosition:8000020131016-kazaguruma:kazaguruma-03",
+  "type": "VehiclePosition",
+  "trip": "urn:ngsi-ld:Trip:8000020131016-kazaguruma:weekday_0805_2",
+  "route": "urn:ngsi-ld:Route:8000020131016-kazaguruma:2",
+  "tripStartDate": "2026-07-15",
+  "scheduleRelationship": "SCHEDULED",
+  "vehicleId": "kazaguruma-03",
+  "vehicleLabel": "3",
+  "location": {
+    "type": "Point",
+    "coordinates": [139.75302, 35.69655]
+  },
+  "bearing": 225,
+  "speed": 4.2,
+  "currentStopSequence": 6,
+  "stop": "urn:ngsi-ld:Stop:8000020131016-kazaguruma:12_1",
+  "currentStatus": "INCOMING_AT",
+  "timestamp": "2026-07-15T08:22:35+09:00",
+  "occupancyStatus": "MANY_SEATS_AVAILABLE"
+}

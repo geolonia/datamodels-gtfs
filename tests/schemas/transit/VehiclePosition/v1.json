@@ -1,0 +1,259 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://datamodels.jp/schema/transit/VehiclePosition/v1.1.0.json",
+  "title": "VehiclePosition",
+  "description": "Where one vehicle of a GTFS-JP feed is now, from a GTFS Realtime VehiclePosition (GTFS-JP version 4.0, Part 2): its position, the trip it runs and its stop on that trip, updated in place every time the feed is fetched",
+  "x-version": "1.1.0",
+  "x-license-url": "https://datamodels.jp/LICENSE-CONTENT",
+  "x-model-tags": "transit, GTFS, GTFS-JP, GTFS Realtime, vehicle position, bus location, Japan",
+  "x-derived-from": "https://www.mlit.go.jp/commmmons/document/007/",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uri",
+      "description": "Entity id (URN)"
+    },
+    "type": {
+      "type": "string",
+      "const": "VehiclePosition",
+      "description": "Entity type"
+    },
+    "@context": {
+      "description": "JSON-LD context of the entity, optional: a context URL or a list of context URLs",
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uri"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "minItems": 1
+        }
+      ]
+    },
+    "trip": {
+      "type": "string",
+      "format": "uri",
+      "description": "The trip the vehicle runs (trip.trip_id); required unless the trip_id cannot be known, as for an extra trip",
+      "x-ngsi": {
+        "type": "Relationship",
+        "target": "https://datamodels.jp/ns/transit/Trip"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/trip"
+    },
+    "route": {
+      "type": "string",
+      "format": "uri",
+      "description": "The route of the trip (trip.route_id); useful for an extra trip that has no trip_id",
+      "x-ngsi": {
+        "type": "Relationship",
+        "target": "https://datamodels.jp/ns/transit/Route"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/route"
+    },
+    "tripStartDate": {
+      "type": "string",
+      "format": "date",
+      "description": "Service day of this run of the trip (trip.start_date), the GTFS YYYYMMDD written as YYYY-MM-DD",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/tripStartDate"
+    },
+    "tripStartTime": {
+      "type": "string",
+      "pattern": "^([0-9]{1,2}):[0-5][0-9]:[0-5][0-9]$",
+      "description": "Start time of this run of the trip (trip.start_time, HH:MM:SS, 24:00:00 or later allowed); used for trips defined in frequencies.txt",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/tripStartTime"
+    },
+    "scheduleRelationship": {
+      "type": "string",
+      "enum": [
+        "SCHEDULED",
+        "ADDED",
+        "UNSCHEDULED",
+        "CANCELED",
+        "REPLACEMENT",
+        "DELETED",
+        "NEW"
+      ],
+      "description": "How the run relates to the timetable (trip.schedule_relationship): SCHEDULED as in the timetable, ADDED an extra trip (deprecated), UNSCHEDULED running without a schedule, CANCELED, REPLACEMENT, DELETED, NEW a trip not in the timetable; DUPLICATED is not accepted yet, since the copy's own trip_id and times are in the experimental TripProperties",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/scheduleRelationship"
+    },
+    "vehicleId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Internal id of the vehicle (vehicle.id), unique and stable for the vehicle and the same in VehiclePosition and TripUpdate; not shown to riders",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/vehicleId"
+    },
+    "vehicleLabel": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Label shown to riders so they can find the right vehicle (vehicle.label)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/vehicleLabel"
+    },
+    "licensePlate": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Licence plate of the vehicle (vehicle.license_plate)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/licensePlate"
+    },
+    "location": {
+      "$ref": "https://datamodels.jp/schema/common/Geometry/v1.0.0.json",
+      "properties": {
+        "type": {
+          "const": "Point"
+        }
+      },
+      "description": "Position of the vehicle (position.longitude and position.latitude, WGS84); required unless the position is unknown",
+      "x-ngsi": {
+        "type": "GeoProperty",
+        "model": "https://datamodels.jp/ns/common/Geometry"
+      },
+      "x-iri": "https://uri.etsi.org/ngsi-ld/location"
+    },
+    "bearing": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 360,
+      "description": "Direction the vehicle faces, in degrees clockwise from true north (position.bearing)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/bearing"
+    },
+    "odometer": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Odometer reading in metres (position.odometer)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/odometer"
+    },
+    "speed": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Speed in metres per second, not km/h (position.speed)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/speed"
+    },
+    "currentStopSequence": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "stop_sequence of the vehicle's stop on its trip (current_stop_sequence): the next stop when currentStatus is IN_TRANSIT_TO or INCOMING_AT, the stop it is at when STOPPED_AT; required with trip",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/currentStopSequence"
+    },
+    "stop": {
+      "type": "string",
+      "format": "uri",
+      "description": "The stop at currentStopSequence (stop_id)",
+      "x-ngsi": {
+        "type": "Relationship",
+        "target": "https://datamodels.jp/ns/transit/Stop"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/stop"
+    },
+    "currentStatus": {
+      "type": "string",
+      "enum": [
+        "INCOMING_AT",
+        "STOPPED_AT",
+        "IN_TRANSIT_TO"
+      ],
+      "description": "Where the vehicle is relative to that stop (current_status): INCOMING_AT about to arrive, STOPPED_AT standing at it, IN_TRANSIT_TO on the way to it; IN_TRANSIT_TO when not given",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/currentStatus"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the data was measured (timestamp): in VehiclePosition the vehicle's position (required), in TripUpdate the trip's progress the predictions are based on (required when predicting); not when the feed was made. The POSIX time written as an ISO 8601 date-time",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/timestamp"
+    },
+    "congestionLevel": {
+      "type": "string",
+      "enum": [
+        "UNKNOWN_CONGESTION_LEVEL",
+        "RUNNING_SMOOTHLY",
+        "STOP_AND_GO",
+        "CONGESTION",
+        "SEVERE_CONGESTION"
+      ],
+      "description": "Road congestion that affects the vehicle (congestion_level)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/congestionLevel"
+    },
+    "occupancyStatus": {
+      "type": "string",
+      "enum": [
+        "EMPTY",
+        "MANY_SEATS_AVAILABLE",
+        "FEW_SEATS_AVAILABLE",
+        "STANDING_ROOM_ONLY",
+        "CRUSHED_STANDING_ROOM_ONLY",
+        "FULL",
+        "NOT_ACCEPTING_PASSENGERS",
+        "NO_DATA_AVAILABLE",
+        "NOT_BOARDABLE"
+      ],
+      "description": "How full the vehicle is (occupancy_status, experimental in GTFS Realtime; used by MLIT's congestion guideline and Google)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/occupancyStatus"
+    },
+    "occupancyPercentage": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Occupancy in percent of the vehicle's capacity (occupancy_percentage, experimental in GTFS Realtime); may exceed 100",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/occupancyPercentage"
+    }
+  },
+  "required": [
+    "id",
+    "type",
+    "timestamp"
+  ],
+  "dependentRequired": {
+    "trip": [
+      "currentStopSequence"
+    ]
+  },
+  "additionalProperties": false
+}

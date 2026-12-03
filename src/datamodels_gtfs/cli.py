@@ -1,4 +1,4 @@
-"""Command line: ``datamodels-gtfs static`` and ``datamodels-gtfs validate``."""
+"""Command line: ``datamodels-gtfs static``, ``realtime`` and ``validate``."""
 
 from __future__ import annotations
 
@@ -23,6 +23,7 @@ def _default_lang() -> str:
 
 
 def _parser() -> argparse.ArgumentParser:
+    from .realtime import TYPES as REALTIME_TYPES
     from .static import TYPES
 
     p = argparse.ArgumentParser(
@@ -50,6 +51,17 @@ def _parser() -> argparse.ArgumentParser:
     s.add_argument("-o", "--output", help="JSON Lines file (default: standard output) / 出力ファイル")
     s.add_argument("--problems-json", help="also write the problems as JSON / 問題を JSON でも書く")
 
+    r = sub.add_parser("realtime", help="convert a GTFS Realtime feed / GTFS Realtime フィードを変換")
+    r.add_argument("feed", help="GTFS Realtime feed (.pb) / GTFS Realtime のフィード（.pb）")
+    r.add_argument("--feed-key", required=True, help="feed key of the static feed / 静的フィードのキー")
+    r.add_argument("--static", help="the GTFS-JP feed it belongs to (zip or folder): references are checked "
+                   "against it / 対応する GTFS-JP フィード。参照を照らし合わせる")
+    r.add_argument("--type", action="append", choices=REALTIME_TYPES, dest="types",
+                   help="convert only this type (repeatable) / この型だけを変換（複数可）")
+    r.add_argument("--normalized", action="store_true", help="normalized form, with observedAt / 正規化形式で出力")
+    r.add_argument("-o", "--output", help="JSON Lines file (default: standard output) / 出力ファイル")
+    r.add_argument("--problems-json", help="also write the problems as JSON / 問題を JSON でも書く")
+
     v = sub.add_parser("validate", help="validate entities against the published schemas / スキーマで検証")
     v.add_argument("input", help="JSON Lines file, or - for standard input / JSON Lines ファイル")
     v.add_argument("--schemas", help="folder with transit/<Type>/v1.json instead of datamodels.jp "
@@ -73,31 +85,23 @@ def _summary(lang: str, count: int, problems: Problems) -> str:
     return f"{count} entities, {errors} errors, {len(problems) - errors} warnings"
 
 
-def _static(args) -> int:
-    from .ids import check_feed_key
-    from .static import convert
+def _write(args, problems: Problems, entities) -> tuple[int, int]:
+    """Write ``entities()`` as JSON Lines to ``args.output`` or standard output: (count, status).
 
-    try:
-        check_feed_key(args.feed_key)
-        feed = Feed(args.feed)
-    except (ValueError, FileNotFoundError) as e:
-        print(e, file=sys.stderr)
-        return 2
-    problems = Problems()
+    Entities go to a temporary file first (next to the output, or in the temp folder for standard
+    output) and are moved or copied only when the run succeeds, so a feed that cannot be read leaves no
+    partial JSON Lines behind.
+    """
     count = 0
     tmp = None
     status = 0
     try:
-        with feed:
-            # Entities go to a temporary file first (next to the output, or in the temp folder for
-            # standard output) and are moved or copied only when the run succeeds, so a feed that
-            # cannot be read leaves no partial JSON Lines behind.
-            out_dir = os.path.dirname(os.path.abspath(args.output)) if args.output else None
-            fd, tmp = tempfile.mkstemp(prefix=".datamodels-gtfs-", suffix=".jsonl", dir=out_dir)
-            with os.fdopen(fd, "w", encoding="utf-8") as stream:
-                for entity in convert(feed, args.feed_key, args.types, args.normalized, problems, args.strict):
-                    stream.write(json.dumps(entity, ensure_ascii=False) + "\n")
-                    count += 1
+        out_dir = os.path.dirname(os.path.abspath(args.output)) if args.output else None
+        fd, tmp = tempfile.mkstemp(prefix=".datamodels-gtfs-", suffix=".jsonl", dir=out_dir)
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            for entity in entities():
+                stream.write(json.dumps(entity, ensure_ascii=False) + "\n")
+                count += 1
         if args.output:
             os.replace(tmp, args.output)
             tmp = None
@@ -116,6 +120,10 @@ def _static(args) -> int:
     finally:
         if tmp and os.path.exists(tmp):
             os.unlink(tmp)
+    return count, status
+
+
+def _finish(args, problems: Problems, count: int, status: int) -> int:
     try:
         _report(problems, args.lang, args.problems_json)
     except OSError as e:
@@ -123,6 +131,54 @@ def _static(args) -> int:
         status = 2
     print(_summary(args.lang, count, problems), file=sys.stderr)
     return status
+
+
+def _static(args) -> int:
+    from .ids import check_feed_key
+    from .static import convert
+
+    try:
+        check_feed_key(args.feed_key)
+        feed = Feed(args.feed)
+    except (ValueError, FileNotFoundError) as e:
+        print(e, file=sys.stderr)
+        return 2
+    problems = Problems()
+    with feed:
+        count, status = _write(args, problems, lambda: convert(feed, args.feed_key, args.types, args.normalized,
+                                                               problems, args.strict))
+    return _finish(args, problems, count, status)
+
+
+def _realtime(args) -> int:
+    from contextlib import nullcontext
+
+    from .ids import check_feed_key
+    from .realtime import FeedUnreadable, convert
+    from .realtime.proto import ProtobufMissing
+
+    try:
+        check_feed_key(args.feed_key)
+        with open(args.feed, "rb") as f:
+            data = f.read()
+        static = Feed(args.static) if args.static else None
+    except (ValueError, OSError) as e:
+        print(e, file=sys.stderr)
+        return 2
+    problems = Problems()
+    try:
+        with static if static is not None else nullcontext():
+            # The feed is parsed before anything is written, so an unreadable one leaves no output.
+            entities = list(convert(data, args.feed_key, static, args.types, args.normalized, problems,
+                                    os.path.basename(args.feed)))
+            count, status = _write(args, problems, lambda: entities)
+    except (FeedUnreadable, ProtobufMissing) as e:
+        print(f"{args.feed}: {e}", file=sys.stderr)
+        return 2
+    except FeedError as e:
+        problems.add(e.problem)
+        count, status = 0, 2
+    return _finish(args, problems, count, status)
 
 
 def _validate(args) -> int:
@@ -169,6 +225,8 @@ def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if args.command == "static":
         return _static(args)
+    if args.command == "realtime":
+        return _realtime(args)
     return _validate(args)
 
 
