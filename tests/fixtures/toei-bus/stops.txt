@@ -7,3 +7,66 @@ stop_id,stop_code,stop_name,stop_desc,stop_lat,stop_lon,zone_id,stop_url,locatio
 2604-02,,池袋サンシャインシティ,,35.728088,139.720082,2604-02,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=2604,0,2604,,,,0
 2604-e1,,池袋サンシャインシティ,,35.728744,139.7212,,,2,2604,,,,
 2604-e2,,池袋サンシャインシティ,,35.727916,139.720084,,,2,2604,,,,
+0007,,青山学院中等部前,,35.658995,139.713843,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=7,1,,,,,
+0007-01,,青山学院中等部前,,35.658995,139.713843,0007-01,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=7,0,0007,,,,1
+0016,,赤坂アークヒルズ前,,35.667871,139.740116,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=16,1,,,,,
+0016-03,,赤坂アークヒルズ前,,35.668011,139.739665,0016-03,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=16,0,0016,,,1,1
+0302,,東京国際クルーズターミナル駅前,ゆりかもめ 東京国際クルーズターミナル,35.622328,139.772184,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=302,1,,,,,
+0302-03,,東京国際クルーズターミナル駅前,ゆりかもめ 東京国際クルーズターミナル,35.621057,139.774762,0302-03,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=302,0,0302,,,,1
+0326,,勝どき駅前,都営大江戸線 勝どき,35.659714,139.778029,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=326,1,,,,,
+0326-02,,勝どき駅前,都営大江戸線 勝どき,35.658684,139.778522,0326-02,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=326,0,0326,,,2,1
+0636,,渋谷駅前,東京メトロ銀座線 渋谷:ＪＲ埼京線 渋谷:東京メトロ半蔵門線 渋谷:東急東横線 渋谷:京王井の頭線 渋谷:東京メトロ副都心線 渋谷:ＪＲ山手線 渋谷:東急田園都市線 渋谷,35.65872,139.702046,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=636,1,,,,,
+0636-06,,渋谷駅前,東急東横線 渋谷:東京メトロ銀座線 渋谷:東京メトロ副都心線 渋谷:ＪＲ山手線 渋谷:東京メトロ半蔵門線 渋谷:京王井の頭線 渋谷:ＪＲ埼京線 渋谷:東急田園都市線 渋谷,35.658807,139.702378,0636-06,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=636,0,0636,,,51,1
+0737,,新橋駅前,ＪＲ横須賀線 新橋:ＪＲ山手線 新橋:ゆりかもめ 新橋:ＪＲ京浜東北線 新橋:東京メトロ銀座線 新橋:ＪＲ東海道本線 新橋:都営浅草線 新橋,35.666884,139.758506,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=737,1,,,,,
+0737-01,,新橋駅前,ゆりかもめ 新橋:ＪＲ京浜東北線 新橋:東京メトロ銀座線 新橋:ＪＲ横須賀線 新橋:ＪＲ東海道本線 新橋:都営浅草線 新橋:ＪＲ山手線 新橋,35.666884,139.758506,0737-01,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=737,0,0737,,,1,1
+0737-04,,新橋駅前,ＪＲ東海道本線 新橋:ＪＲ京浜東北線 新橋:ＪＲ山手線 新橋:都営浅草線 新橋:東京メトロ銀座線 新橋:ゆりかもめ 新橋:ＪＲ横須賀線 新橋,35.666223,139.759293,0737-04,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=737,0,0737,,,4,1
+0909,,溜池,東京メトロ銀座線 溜池山王,35.670135,139.742279,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=909,1,,,,,
+0909-02,,溜池,東京メトロ銀座線 溜池山王,35.670302,139.741954,0909-02,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=909,0,0909,,,,1
+0946,,築地六丁目,,35.664928,139.772052,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=946,1,,,,,
+0946-02,,築地六丁目,,35.664239,139.773148,0946-02,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=946,0,0946,,,15,1
+1036,,虎ノ門,東京メトロ銀座線 虎ノ門,35.670194,139.750266,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=1036,1,,,,,
+1036-01,,虎ノ門,東京メトロ銀座線 虎ノ門,35.670194,139.750266,1036-01,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=1036,0,1036,,,1,1
+1130,,西麻布,,35.659759,139.722393,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=1130,1,,,,,
+1130-01,,西麻布,,35.659759,139.722393,1130-01,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=1130,0,1130,,,,1
+1159,,東亞合成本社前,都営三田線 内幸町,35.668894,139.754187,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=1159,1,,,,,
+1159-04,,東亞合成本社前,都営三田線 内幸町,35.668894,139.754187,1159-04,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=1159,0,1159,,,4,1
+1239,,浜離宮前,,35.664933,139.763492,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=1239,1,,,,,
+1239-01,,浜離宮前,,35.664933,139.763492,1239-01,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=1239,0,1239,,,,1
+1469,,南青山七丁目,,35.659204,139.720376,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=1469,1,,,,,
+1469-04,,南青山七丁目,,35.659406,139.718211,1469-04,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=1469,0,1469,,,,1
+1609,,六本木駅前,都営大江戸線 六本木:東京メトロ日比谷線 六本木,35.662936,139.733091,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=1609,1,,,,,
+1609-03,,六本木駅前,都営大江戸線 六本木:東京メトロ日比谷線 六本木,35.662931,139.731226,1609-03,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=1609,0,1609,,,3,1
+1610,,六本木一丁目駅前,東京メトロ南北線 六本木一丁目,35.6663,139.737652,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=1610,1,,,,,
+1610-04,,六本木一丁目駅前,東京メトロ南北線 六本木一丁目,35.6663,139.737652,1610-04,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=1610,0,1610,,,4,1
+1611,,六本木四丁目,,35.665185,139.73581,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=1611,1,,,,,
+1611-06,,六本木四丁目,,35.665185,139.73581,1611-06,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=1611,0,1611,,,6,1
+1613,,EXシアター六本木前,,35.661225,139.72757,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=1613,1,,,,,
+1613-03,,EXシアター六本木前,,35.661225,139.72757,1613-03,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=1613,0,1613,,,4,1
+2024,,築地五丁目,,35.663115,139.765353,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=2024,1,,,,,
+2024-01,,築地五丁目,,35.663115,139.765353,2024-01,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=2024,0,2024,,,3,1
+2033,,商船三井本社ビル前,,35.670429,139.747804,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=2033,1,,,,,
+2033-05,,商船三井本社ビル前,,35.670429,139.747804,2033-05,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=2033,0,2033,,,5,1
+2034,,新橋駅北口,ＪＲ横須賀線 新橋:ＪＲ東海道本線 新橋:ゆりかもめ 新橋:ＪＲ山手線 新橋:都営浅草線 新橋:東京メトロ銀座線 新橋:ＪＲ京浜東北線 新橋,35.668054,139.756858,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=2034,1,,,,,
+2034-01,,新橋駅北口,都営浅草線 新橋:ＪＲ京浜東北線 新橋:ゆりかもめ 新橋:ＪＲ東海道本線 新橋:ＪＲ山手線 新橋:ＪＲ横須賀線 新橋:東京メトロ銀座線 新橋,35.668054,139.756858,2034-01,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=2034,0,2034,,,8,1
+2326,,東京テレポート駅前,りんかい線 東京テレポート,35.627213,139.779062,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=2326,1,,,,,
+2326-05,,東京テレポート駅前,りんかい線 東京テレポート,35.627171,139.779406,2326-05,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=2326,0,2326,,,3,1
+2327,,テレコムセンター駅前,ゆりかもめ テレコムセンター,35.617403,139.778878,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=2327,1,,,,,
+2327-01,,テレコムセンター駅前,ゆりかもめ テレコムセンター,35.617403,139.778878,2327-01,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=2327,0,2327,,,1,1
+2407,,東京港湾合同庁舎前,,35.617548,139.776382,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=2407,1,,,,,
+2407-04,,東京港湾合同庁舎前,,35.617548,139.776382,2407-04,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=2407,0,2407,,,4,1
+2442,,晴海トリトンスクエア前,,35.656745,139.78056,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=2442,1,,,,,
+2442-01,,晴海トリトンスクエア前,,35.656745,139.78056,2442-01,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=2442,0,2442,,,,1
+2542,,青海二丁目,,35.618002,139.781694,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=2542,1,,,,,
+2542-01,,青海二丁目,,35.618002,139.781694,2542-01,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=2542,0,2542,,,,1
+2543,,環境局中防合同庁舎前,,35.59873,139.799159,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=2543,1,,,,,
+2543-01,,環境局中防合同庁舎前,,35.59873,139.799159,2543-01,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=2543,0,2543,,,,1
+2544,,中央防波堤,,35.600865,139.797433,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=2544,1,,,,,
+2544-01,,中央防波堤,,35.600865,139.797433,2544-01,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=2544,0,2544,,,,1
+2546,,日本科学未来館前,,35.618961,139.77524,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=2546,1,,,,,
+2546-01,,日本科学未来館前,,35.618961,139.77524,2546-01,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=2546,0,2546,,,,1
+2579,,国立がん研究センター前,,35.663871,139.767355,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=2579,1,,,,,
+2579-01,,国立がん研究センター前,,35.663871,139.767355,2579-01,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=2579,0,2579,,,2,1
+2596,,市場前駅前,ゆりかもめ 市場前,35.6464,139.78699,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=2596,1,,,,,
+2596-01,,市場前駅前,ゆりかもめ 市場前,35.6464,139.78699,2596-01,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=2596,0,2596,,,,1
+2597,,豊洲市場,,35.643522,139.784051,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=2597,1,,,,,
+2597-01,,豊洲市場,,35.643522,139.784051,2597-01,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=2597,0,2597,,,,1

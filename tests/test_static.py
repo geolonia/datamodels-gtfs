@@ -93,7 +93,7 @@ def test_feed_info_missing(make_feed):
 def test_toei_bus_stops(schemas):
     entities, problems = run(FIXTURES / "toei-bus", ["Stop"], feed_key="8000020130001-toeibus")
     stops = by_id(entities)
-    assert len(stops) == 8
+    assert len(stops) == 71
     platform = stops["0001-01"]
     assert platform == {
         "id": "urn:ngsi-ld:Stop:8000020130001-toeibus:0001-01",
@@ -112,9 +112,9 @@ def test_toei_bus_stops(schemas):
     assert stops["2604-e1"]["locationType"] == 2
     # Toei gives the reading on platforms only: the stations and entrances are reported,
     # and the schema refuses them for the same reason.
-    missing = [(p.code, p.line) for p in problems]
-    assert {code for code, _ in missing} == {"reading-missing"}
-    assert len(missing) == 4
+    missing = [p.line for p in problems if p.code == "reading-missing"]
+    assert len(missing) == len(problems) == 35
+    assert all(stops[s]["locationType"] in (1, 2) for s in stops if "ja-Hrkt" not in stops[s]["label"]["languageMap"])
     assert errors(stops["0001"], schemas) == ["label: 'ja-Hrkt' is a required property"]
 
 
@@ -257,8 +257,8 @@ def test_cli_strict_exit_1(make_feed, tmp_path, capsys):
 def test_all_types_in_order(schemas):
     entities, problems = run(FIXTURES / "toei-bus", feed_key="8000020130001-toeibus")
     types = [e["type"] for e in entities]
-    assert types == (["FeedInfo", "Agency"] + ["Stop"] * 8 + ["Route"] * 3 + ["Calendar"] * 60
-                     + ["CalendarDate"] * 324 + ["Trip"] * 6)
+    assert types == (["FeedInfo", "Agency"] + ["Stop"] * 71 + ["Route"] * 3 + ["Calendar"] * 60
+                     + ["CalendarDate"] * 324 + ["Trip"] * 6 + ["StopTime"] * 64)
     assert json.dumps(entities[0], ensure_ascii=False).startswith('{"id": "urn:ngsi-ld:FeedInfo:')
     assert {p.code for p in problems} == {"reading-missing"}
 
