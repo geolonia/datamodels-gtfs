@@ -11,11 +11,13 @@ JSON Schema では確かめられない GTFS-JP 第4.0版 第2部の規則によ
 これから作ります（まだありません）。
 
 > **Status: early development.** Converted so far: `feed_info.txt` → FeedInfo, `agency.txt` → Agency,
-> `stops.txt` → Stop and `routes.txt` → Route. The plan and the order of the next types are in
+> `stops.txt` → Stop, `routes.txt` → Route, `calendar.txt` → Calendar, `calendar_dates.txt` →
+> CalendarDate, `trips.txt` → Trip and `frequencies.txt` → Frequency. The plan and the order of the next types are in
 > [#1](https://github.com/geolonia/datamodels-gtfs/issues/1).
 >
 > **開発の初期段階です。** 今は `feed_info.txt` → FeedInfo、`agency.txt` → Agency、`stops.txt` → Stop、
-> `routes.txt` → Route を変換します。計画と次に対応する型の順番は
+> `routes.txt` → Route、`calendar.txt` → Calendar、`calendar_dates.txt` → CalendarDate、
+> `trips.txt` → Trip、`frequencies.txt` → Frequency を変換します。計画と次に対応する型の順番は
 > [#1](https://github.com/geolonia/datamodels-gtfs/issues/1) にあります。
 
 ## Install / インストール
@@ -46,7 +48,8 @@ datamodels-gtfs validate entities.jsonl
   13-digit corporate number (法人番号), a hyphen and a feed name
   ([geolonia/datamodels#358](https://github.com/geolonia/datamodels/issues/358)).
 - Names are LanguageProperty values: the field's text in the feed language, plus its readings
-  (`ja-Hrkt`) and translations from `translations.txt`. Dates become `YYYY-MM-DD`; a reference
+  (`ja-Hrkt`) and translations from `translations.txt`. Dates become `YYYY-MM-DD` and times `HH:MM:SS` (still times of the service day, so
+  `25:30:00` stays as it is); a reference
   to a row that does not exist is reported, and the Relationship is still written.
 - Where GTFS-JP requires a value that the international GTFS reference lets you leave empty (an
   empty `location_type`, one route colour without the other, an empty `routes.agency_id` in a feed
@@ -67,7 +70,7 @@ datamodels-gtfs validate entities.jsonl
 - `--feed-key` はすべての id に入ります（`urn:ngsi-ld:<型>:<feedKey>:<GTFS の ID>`）。提供する組織の
   法人番号（13 桁）、ハイフン、フィードの名前を勧めます。
 - 名前は LanguageProperty です。フィードの言語の値に、`translations.txt` の読み（`ja-Hrkt`）と
-  翻訳を加えます。日付は `YYYY-MM-DD` にします。無い行への参照は報告し、Relationship はそのまま書きます。
+  翻訳を加えます。日付は `YYYY-MM-DD`、時刻は `HH:MM:SS` にします（運行日の時刻のままなので、`25:30:00` もそのままです）。無い行への参照は報告し、Relationship はそのまま書きます。
 - GTFS-JP では必須で、国際仕様では空にできる値（空の `location_type`、片方だけの路線の色、事業者が
   1 つのフィードでの空の `routes.agency_id`）は、国際仕様の既定値を補い、`default-filled` の警告を
   出します。`--strict` を付けると GTFS-JP の水準で検査し、値を補わずに `required-missing` のエラーにします。

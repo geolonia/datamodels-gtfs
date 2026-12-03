@@ -75,6 +75,20 @@ class Feed:
     def has(self, name: str) -> bool:
         return name in self._names
 
+    def header(self, name: str) -> list[str]:
+        """The column names of ``name``, from its first line only (cheap for a large file); [] if absent.
+
+        A file that cannot be read gives [], and ``rows()`` reports why when the file is converted.
+        """
+        if name not in self._names:
+            return []
+        try:
+            with self._open(name) as raw:
+                first = raw.readline().decode("utf-8-sig")
+            return [h.strip() for h in next(csv.reader([first], strict=True), [])]
+        except (FeedError, UnicodeDecodeError, csv.Error, zipfile.BadZipFile, OSError, EOFError):
+            return []
+
     def rows(self, name: str, problems: Problems | None = None) -> Iterator[Row]:
         """Yield the rows of ``name`` (such as ``agency.txt``); nothing if the file is absent.
 

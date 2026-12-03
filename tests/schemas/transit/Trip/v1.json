@@ -1,0 +1,221 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://datamodels.jp/schema/transit/Trip/v1.1.0.json",
+  "title": "Trip",
+  "description": "One row of trips.txt of a GTFS-JP feed (version 4.0): one run of a vehicle along a route that riders can ride through, on the days of one service (serviceId). Its times at each stop are StopTime entities",
+  "x-version": "1.1.0",
+  "x-license-url": "https://datamodels.jp/LICENSE-CONTENT",
+  "x-model-tags": "transit, GTFS, GTFS-JP, trip, Japan",
+  "x-derived-from": "https://www.mlit.go.jp/commmmons/document/007/",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uri",
+      "description": "Entity id (URN)"
+    },
+    "type": {
+      "type": "string",
+      "const": "Trip",
+      "description": "Entity type"
+    },
+    "@context": {
+      "description": "JSON-LD context of the entity, optional: a context URL or a list of context URLs",
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uri"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "minItems": 1
+        }
+      ]
+    },
+    "tripId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "GTFS trip id (trip_id), unique within the feed",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/tripId"
+    },
+    "route": {
+      "type": "string",
+      "format": "uri",
+      "description": "The route of this trip (route_id)",
+      "x-ngsi": {
+        "type": "Relationship",
+        "target": "https://datamodels.jp/ns/transit/Route"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/route"
+    },
+    "serviceId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Service id (service_id): the serviceId of Calendar and CalendarDate, which give the days the trip runs. Text rather than a Relationship, since GTFS has no file of services",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/serviceId"
+    },
+    "tripHeadsign": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "required": [
+        "ja"
+      ],
+      "description": "Destination of the trip (trip_headsign), per language",
+      "x-ngsi": {
+        "type": "LanguageProperty"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/tripHeadsign"
+    },
+    "tripShortName": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "required": [
+        "ja"
+      ],
+      "description": "Name of the trip shown to riders (trip_short_name, such as はこね１号), per language",
+      "x-ngsi": {
+        "type": "LanguageProperty"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/tripShortName"
+    },
+    "directionId": {
+      "type": "integer",
+      "enum": [
+        0,
+        1
+      ],
+      "description": "Direction (direction_id); in GTFS-JP 0 is the return (復路) and 1 the outbound (往路) direction, and for ferries 0 calls at the ports in the order of the route name and 1 in the reverse order",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/directionId"
+    },
+    "blockId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Id of the block of trips one vehicle runs in a row (block_id)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/blockId"
+    },
+    "shape": {
+      "type": "string",
+      "format": "uri",
+      "description": "The path of this trip (shape_id); required when riders may board or alight anywhere along it, recommended for trips with a fixed path",
+      "x-ngsi": {
+        "type": "Relationship",
+        "target": "https://datamodels.jp/ns/transit/Shape"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/shape"
+    },
+    "wheelchairAccessible": {
+      "type": "integer",
+      "enum": [
+        0,
+        1,
+        2
+      ],
+      "description": "Wheelchair access (wheelchair_accessible): 0 no information, 1 at least one wheelchair fits, 2 no wheelchairs",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/wheelchairAccessible"
+    },
+    "bikesAllowed": {
+      "type": "integer",
+      "enum": [
+        0,
+        1,
+        2
+      ],
+      "description": "Bicycles (bikes_allowed): 0 no information, 1 at least one bicycle allowed, 2 no bicycles",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/bikesAllowed"
+    },
+    "carsAllowed": {
+      "type": "integer",
+      "enum": [
+        0,
+        1,
+        2
+      ],
+      "description": "Cars (cars_allowed): 0 no information, 1 at least one car allowed, 2 no cars",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/carsAllowed"
+    },
+    "jpTripDesc": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "required": [
+        "ja"
+      ],
+      "description": "Note for riders about the trip (jp_trip_desc, a GTFS-JP extension), per language",
+      "x-ngsi": {
+        "type": "LanguageProperty"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/jpTripDesc"
+    },
+    "jpTripDescSymbol": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Symbol printed in timetables instead of jpTripDesc (jp_trip_desc_symbol, such as ▲, a GTFS-JP extension)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/jpTripDescSymbol"
+    },
+    "jpPatternId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Id of the stop pattern of the trip (jp_pattern_id, a GTFS-JP extension)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/jpPatternId"
+    }
+  },
+  "required": [
+    "id",
+    "type",
+    "tripId",
+    "route",
+    "serviceId"
+  ],
+  "additionalProperties": false
+}

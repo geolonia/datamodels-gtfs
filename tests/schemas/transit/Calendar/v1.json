@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://datamodels.jp/schema/transit/Calendar/v1.1.0.json",
+  "title": "Calendar",
+  "description": "One row of calendar.txt of a GTFS-JP feed (version 4.0): a service (運行区分, such as weekdays) with the days of the week it runs and the first and last day of its dates. calendar_dates.txt adds exceptions (CalendarDate)",
+  "x-version": "1.1.0",
+  "x-license-url": "https://datamodels.jp/LICENSE-CONTENT",
+  "x-model-tags": "transit, GTFS, GTFS-JP, calendar, service, Japan",
+  "x-derived-from": "https://www.mlit.go.jp/commmmons/document/007/",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uri",
+      "description": "Entity id (URN)"
+    },
+    "type": {
+      "type": "string",
+      "const": "Calendar",
+      "description": "Entity type"
+    },
+    "@context": {
+      "description": "JSON-LD context of the entity, optional: a context URL or a list of context URLs",
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uri"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "minItems": 1
+        }
+      ]
+    },
+    "serviceId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Service id (service_id); Trip and CalendarDate refer to the service by this value",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/serviceId"
+    },
+    "monday": {
+      "type": "boolean",
+      "description": "true when the service runs on Mondays within its dates (monday, GTFS 1), false when not (0)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/monday"
+    },
+    "tuesday": {
+      "type": "boolean",
+      "description": "true when the service runs on Tuesdays within its dates (tuesday, GTFS 1), false when not (0)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/tuesday"
+    },
+    "wednesday": {
+      "type": "boolean",
+      "description": "true when the service runs on Wednesdays within its dates (wednesday, GTFS 1), false when not (0)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/wednesday"
+    },
+    "thursday": {
+      "type": "boolean",
+      "description": "true when the service runs on Thursdays within its dates (thursday, GTFS 1), false when not (0)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/thursday"
+    },
+    "friday": {
+      "type": "boolean",
+      "description": "true when the service runs on Fridays within its dates (friday, GTFS 1), false when not (0)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/friday"
+    },
+    "saturday": {
+      "type": "boolean",
+      "description": "true when the service runs on Saturdays within its dates (saturday, GTFS 1), false when not (0)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/saturday"
+    },
+    "sunday": {
+      "type": "boolean",
+      "description": "true when the service runs on Sundays within its dates (sunday, GTFS 1), false when not (0)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/sunday"
+    },
+    "startDate": {
+      "type": "string",
+      "format": "date",
+      "description": "First day of the service (start_date); the GTFS YYYYMMDD written as YYYY-MM-DD",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/startDate"
+    },
+    "endDate": {
+      "type": "string",
+      "format": "date",
+      "description": "Last day of the service, included (end_date)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/endDate"
+    }
+  },
+  "required": [
+    "id",
+    "type",
+    "serviceId",
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+    "sunday",
+    "startDate",
+    "endDate"
+  ],
+  "additionalProperties": false
+}

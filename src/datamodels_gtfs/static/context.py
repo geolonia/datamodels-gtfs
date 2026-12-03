@@ -17,6 +17,7 @@ from ..translations import Translations
 INTEGER = re.compile(r"-?[0-9]{1,20}")
 DECIMAL = re.compile(r"-?[0-9]{1,20}(\.[0-9]{1,20})?")
 DATE = re.compile(r"[0-9]{8}")
+TIME = re.compile(r"([0-9]{1,2}):([0-5][0-9]):([0-5][0-9])")
 
 # Text formats the schemas check (format or pattern), checked at conversion so the problem has the
 # feed's file, line and column: name → (pattern for fullmatch, what it is in English, in Japanese).
@@ -44,6 +45,7 @@ class Context:
     strict: bool = False
     converted_tables: set[str] = field(default_factory=set)
     _ids: dict[tuple[str, str], set[str]] = field(default_factory=dict)
+    _once: set[str] = field(default_factory=set)
 
     @classmethod
     def open(cls, feed: Feed, feed_key: str, problems: Problems | None = None, strict: bool = False) -> Context:
@@ -89,12 +91,16 @@ class Context:
                 self.problem(row, column, "required-missing", f"{column} is required but empty or missing",
                              f"{column} は必須ですが、空か、ありません")
 
-    def unique(self, seen: dict[str, int], key: str, row: Row, column: str) -> bool:
-        """False, with a problem, when ``key`` was already on an earlier row (whose line is in ``seen``)."""
+    def unique(self, seen: dict, key, row: Row, column: str) -> bool:
+        """False, with a problem, when ``key`` was already on an earlier row (whose line is in ``seen``).
+
+        ``key`` is a value, or a tuple of values for a key of several columns.
+        """
         if key in seen:
+            shown = " / ".join(map(repr, key)) if isinstance(key, tuple) else repr(key)
             self.problem(row, column, "duplicate-id",
-                         f"{column} {key!r} is already on line {seen[key]}; the row is skipped",
-                         f"{column} {key!r} は {seen[key]} 行目にもあるため、この行は使いません")
+                         f"{column} {shown} is already on line {seen[key]}; the row is skipped",
+                         f"{column} {shown} は {seen[key]} 行目にもあるため、この行は使いません")
             return False
         seen[key] = row.line
         return True
@@ -117,6 +123,13 @@ class Context:
                      f"{column} が空のため、国際仕様のとおり {value!r} を使います（{why_ja}）。"
                      "GTFS-JP では必須です", level="warning")
         return value
+
+    def once(self, key: str) -> bool:
+        """True the first time ``key`` is asked for: for problems about a whole file, said once."""
+        if key in self._once:
+            return False
+        self._once.add(key)
+        return True
 
     def missing_file(self, name: str) -> None:
         self.problems.add(Problem("file-missing", f"{name} is required but not in the feed",
@@ -175,6 +188,29 @@ class Context:
                          f"{text!r} は YYYYMMDD の形の日付ではありません")
             return None
 
+    def time(self, row: Row, column: str) -> str | None:
+        """A GTFS time (H:MM:SS or HH:MM:SS, past 24:00:00 for trips after midnight) as HH:MM:SS.
+
+        The text stays a time of the service day, not a clock time (mapping/gtfs-jp-v4.yaml).
+        """
+        text = row.get(column)
+        if text is None:
+            return None
+        match = TIME.fullmatch(text)
+        if not match:
+            self.problem(row, column, "not-time",
+                         f"{text!r} is not a time in the form HH:MM:SS (hours 0 to 99, as the schemas allow)",
+                         f"{text!r} は HH:MM:SS の形の時刻ではありません（時は 0〜99、スキーマのとおり）")
+            return None
+        hours, minutes, seconds = match.groups()
+        return f"{int(hours):02d}:{minutes}:{seconds}"
+
+    @staticmethod
+    def seconds(time: str) -> int:
+        """Seconds since the start of the service day of an HH:MM:SS from ``time()``."""
+        hours, minutes, seconds = (int(part) for part in time.split(":"))
+        return hours * 3600 + minutes * 60 + seconds
+
     def text(self, row: Row, column: str, kind: str) -> str | None:
         """A text cell in one of the ``FORMATS``; a text not in that form is a problem and left out."""
         text = row.get(column)
@@ -227,7 +263,13 @@ class Context:
         value = row.get(column)
         if value is None:
             return None
-        if value not in self.table_ids(file, id_column):
+        if not self.feed.has(file):
+            # One problem for the file, not one per row (a large feed would repeat it thousands of times).
+            if self.once(f"ref-file:{file}:{row.file}:{column}"):
+                self.problem(row, column, "ref-missing",
+                             f"{column} refers to {file}, which is not in the feed (said once for {row.file})",
+                             f"{column} は {file} を参照しますが、フィードにありません（{row.file} で 1 回だけ報告）")
+        elif value not in self.table_ids(file, id_column):
             self.problem(row, column, "ref-missing",
                          f"{column} {value!r} is not a {id_column} in {file}",
                          f"{column} {value!r} は {file} の {id_column} にありません")
