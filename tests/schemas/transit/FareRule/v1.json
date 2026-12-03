@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://datamodels.jp/schema/transit/FareRule/v1.1.0.json",
+  "title": "FareRule",
+  "description": "One row of fare_rules.txt of a GTFS-JP feed (version 4.0, Fares V1): which fare applies to a route, to a trip from one fare zone to another, or to a trip through a zone",
+  "x-version": "1.1.0",
+  "x-license-url": "https://datamodels.jp/LICENSE-CONTENT",
+  "x-model-tags": "transit, GTFS, GTFS-JP, fare, Japan",
+  "x-derived-from": "https://www.mlit.go.jp/commmmons/document/007/",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uri",
+      "description": "Entity id (URN)"
+    },
+    "type": {
+      "type": "string",
+      "const": "FareRule",
+      "description": "Entity type"
+    },
+    "@context": {
+      "description": "JSON-LD context of the entity, optional: a context URL or a list of context URLs",
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uri"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "minItems": 1
+        }
+      ]
+    },
+    "fare": {
+      "type": "string",
+      "format": "uri",
+      "description": "The fare that applies (fare_id)",
+      "x-ngsi": {
+        "type": "Relationship",
+        "target": "https://datamodels.jp/ns/transit/FareAttribute"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/fare"
+    },
+    "route": {
+      "type": "string",
+      "format": "uri",
+      "description": "The route the fare applies to (route_id)",
+      "x-ngsi": {
+        "type": "Relationship",
+        "target": "https://datamodels.jp/ns/transit/Route"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/route"
+    },
+    "originId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Fare zone of the boarding stop (origin_id, a zoneId of Stop)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/originId"
+    },
+    "destinationId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Fare zone of the alighting stop (destination_id, a zoneId of Stop)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/destinationId"
+    },
+    "containsId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Fare zone the ride passes through (contains_id, a zoneId of Stop)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/containsId"
+    }
+  },
+  "required": [
+    "id",
+    "type",
+    "fare"
+  ],
+  "additionalProperties": false
+}

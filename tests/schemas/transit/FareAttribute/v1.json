@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://datamodels.jp/schema/transit/FareAttribute/v1.1.0.json",
+  "title": "FareAttribute",
+  "description": "One row of fare_attributes.txt of a GTFS-JP feed (version 4.0, Fares V1): one fare, with its price, when it is paid, how many transfers it allows and, as a Google extension that GTFS-JP recommends, the IC card fare",
+  "x-version": "1.1.0",
+  "x-license-url": "https://datamodels.jp/LICENSE-CONTENT",
+  "x-model-tags": "transit, GTFS, GTFS-JP, fare, Japan",
+  "x-derived-from": "https://www.mlit.go.jp/commmmons/document/007/",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uri",
+      "description": "Entity id (URN)"
+    },
+    "type": {
+      "type": "string",
+      "const": "FareAttribute",
+      "description": "Entity type"
+    },
+    "@context": {
+      "description": "JSON-LD context of the entity, optional: a context URL or a list of context URLs",
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uri"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "minItems": 1
+        }
+      ]
+    },
+    "fareId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Fare id (fare_id)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/fareId"
+    },
+    "price": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Amount of the fare (price), a whole number of yen",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://schema.org/price"
+    },
+    "currencyType": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$",
+      "description": "Currency (currency_type, an ISO 4217 currency code)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/currencyType"
+    },
+    "paymentMethod": {
+      "type": "integer",
+      "enum": [
+        0,
+        1
+      ],
+      "description": "When the fare is paid (payment_method): 0 on board, to the driver or the fare box; 1 before boarding, at a window or machine",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/paymentMethod"
+    },
+    "transfers": {
+      "type": "integer",
+      "enum": [
+        0,
+        1,
+        2
+      ],
+      "description": "Transfers allowed with this fare (transfers): 0 none, 1 one, 2 two. Left out when the GTFS value is empty, which means unlimited transfers",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/transfers"
+    },
+    "agency": {
+      "type": "string",
+      "format": "uri",
+      "description": "The agency of this fare (agency_id); required when the feed has several agencies, recommended always",
+      "x-ngsi": {
+        "type": "Relationship",
+        "target": "https://datamodels.jp/ns/transit/Agency"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/agency"
+    },
+    "transferDuration": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Time within which transfers are allowed (transfer_duration), in seconds; with transfers 0, how long the fare is valid",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/transferDuration"
+    },
+    "icPrice": {
+      "type": "integer",
+      "minimum": -1,
+      "description": "Fare when paid by IC card (ic_price, yen, a Google extension); -1 when there is no IC card discount or IC cards are not accepted",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/icPrice"
+    }
+  },
+  "required": [
+    "id",
+    "type",
+    "fareId",
+    "price",
+    "currencyType",
+    "paymentMethod"
+  ],
+  "additionalProperties": false
+}
