@@ -362,6 +362,7 @@ def test_coderabbit_findings(make_feed):
     def skipped_stop_first(tu):  # the stop without stop_sequence (left out) does not pick the service day
         tu.trip.trip_id = "weekday_0805_2"
         stop(tu, None, {"delay": 0, "time": MIDNIGHT - 86400 + 8 * 3600, "uncertainty": 0})
+        stop(tu, 4, {"time": MIDNIGHT - 86400 + 8 * 3600}, relationship=2)  # NO_DATA: its time is left out
         stop(tu, 5, {"delay": 60, "time": MIDNIGHT + 8 * 3600 + 20 * 60, "uncertainty": 0},
              {"delay": 60, "time": MIDNIGHT + 8 * 3600 + 20 * 60, "uncertainty": 0})
 
@@ -391,6 +392,8 @@ def test_coderabbit_findings(make_feed):
         ("required-missing", "entity b: trip_update.stop_time_update"),
         ("no-key", "entity c: trip_update.trip.start_date"),
         ("required-missing", "entity d: trip_update.stop_time_update[0].stop_sequence"),
+        ("not-allowed", "entity d: trip_update.stop_time_update[1].arrival"),
+        ("ref-missing", "entity d: trip_update.stop_time_update[1].stop_sequence"),
         ("out-of-range", "entity e: trip_update.stop_time_update[0].departure.scheduled_time"),
         ("derived", "entity e: trip_update.stop_time_update"),
         ("required-missing", "entity e: trip_update.stop_time_update"),
@@ -399,3 +402,15 @@ def test_coderabbit_findings(make_feed):
     assert "(scheduled_time;" in by_problem[("derived", "entity e: trip_update.stop_time_update")].en
     neither = by_problem[("required-missing", "entity e: trip_update.stop_time_update")].en
     assert "neither delay nor time" in neither and "without scheduled_time" in neither
+
+
+def test_start_time_without_frequencies(make_feed):
+    """A start_time on a trip of a feed without frequencies.txt (optional) is no reason to report it missing."""
+    static = {k: v for k, v in STATIC.items() if k != "frequencies.txt"}
+
+    def started(tu):
+        example(tu)
+        tu.trip.start_time = "08:05:00"
+
+    entities, problems = run(feed(("a", started)), make_feed(static))
+    assert len(entities) == 1 and found(problems) == []
