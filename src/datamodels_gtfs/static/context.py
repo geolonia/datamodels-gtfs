@@ -46,6 +46,7 @@ class Context:
     converted_tables: set[str] = field(default_factory=set)
     _ids: dict[tuple[str, str], set[str]] = field(default_factory=dict)
     _once: set[str] = field(default_factory=set)
+    _location_types: dict[str, int | None] | None = None
 
     @classmethod
     def open(cls, feed: Feed, feed_key: str, problems: Problems | None = None, strict: bool = False) -> Context:
@@ -253,6 +254,21 @@ class Context:
         if key not in self._ids:
             self._ids[key] = {row[column] for row in self.feed.rows(file) if column in row}
         return self._ids[key]
+
+    def location_types(self) -> dict[str, int | None]:
+        """stop_id → location_type of stops.txt (read once): empty is 0; a value that is not a whole number
+        is None (the Stop converter reports it). The first row of a repeated stop_id counts, as for Stop.
+        """
+        if self._location_types is None:
+            types: dict[str, int | None] = {}
+            for row in self.feed.rows("stops.txt"):
+                stop_id = row.get("stop_id")
+                if stop_id is None or stop_id in types:
+                    continue
+                text = row.get("location_type")
+                types[stop_id] = 0 if text is None else int(text) if INTEGER.fullmatch(text) else None
+            self._location_types = types
+        return self._location_types
 
     def ref(self, row: Row, column: str, entity_type: str, file: str, id_column: str) -> str | None:
         """The id of the entity that ``column`` refers to (datamodels-toolkit#176).

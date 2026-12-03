@@ -115,3 +115,48 @@ def test_empty_transfer_type(make_feed, schemas):
 def test_no_transfers():
     entities, problems = run(FIXTURES / "toei-bus", "8000020130001-toeibus")
     assert entities == [] and len(problems) == 0  # transfers.txt is optional
+
+
+# From the self-review
+
+def test_location_types_as_numbers(make_feed):
+    stops = ("stop_id,stop_name,stop_lat,stop_lon,location_type,parent_station\n"
+             "S1,駅,35.0,139.0,01,\n"        # a station written with a leading zero
+             "P1,乗り場,35.0,139.0,00,S1\n"
+             "X1,変,35.0,139.0,x,\n"          # invalid: reported with the stop, not here
+             "S1,重複,35.0,139.0,2,\n")       # a repeated stop_id: the first row counts
+    path = make_feed({"stops.txt": stops, "routes.txt": ROUTES, "trips.txt": TRIPS, "transfers.txt": HEADER +
+                      "S1,P1,,,,,1,\n"         # 2: fine
+                      "X1,P1,,,,,0,\n"         # 3: fine here
+                      "S1,P1,,,T1,T2,4,\n"})   # 4: a station with transfer_type 4
+    _, problems = run(path)
+    assert found(problems) == [("not-allowed", 4, "from_stop_id", "error")]
+
+
+def test_invalid_transfer_type_skips_the_rules(make_feed):
+    _, problems = run(feed(make_feed, "12_1,,,,,,abc,\n" ",,,,,,7,\n"))
+    assert found(problems) == [
+        ("not-integer", 2, "transfer_type", "error"),
+        ("not-allowed", 3, "transfer_type", "error"),
+    ]
+
+
+def test_trips_missing_and_to_side_route(make_feed):
+    _, problems = run(feed(make_feed, ",,,,,,4,\n" "12_1,P1,,R1,,T2,0,\n"))
+    assert found(problems) == [
+        ("required-missing", 2, "from_trip_id", "error"),
+        ("required-missing", 2, "to_trip_id", "error"),
+        ("not-allowed", 3, "to_route_id", "error"),
+    ]
+
+
+def test_without_stops_and_trips(make_feed):
+    entities, problems = run(make_feed({"transfers.txt": HEADER + "12_1,P1,R1,,T1,,4,\n"}))
+    assert len(entities) == 1
+    assert found(problems) == [  # each missing file once per column; the checks that need them are skipped
+        ("ref-missing", 2, "from_stop_id", "error"),
+        ("ref-missing", 2, "to_stop_id", "error"),
+        ("ref-missing", 2, "from_route_id", "error"),
+        ("ref-missing", 2, "from_trip_id", "error"),
+        ("required-missing", 2, "to_trip_id", "error"),
+    ]

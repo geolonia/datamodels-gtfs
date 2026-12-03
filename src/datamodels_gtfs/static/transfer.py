@@ -47,9 +47,11 @@ def key_hash(values: tuple[str, ...]) -> str:
 def convert(ctx: Context) -> Iterator[dict]:
     if not ctx.feed.has(FILE):  # optional (recommended by GTFS-JP)
         return
-    location_types = {row["stop_id"]: row.get("location_type") or "0" for row in ctx.feed.rows("stops.txt")
-                      if "stop_id" in row}
-    trip_routes = {row["trip_id"]: row.get("route_id") for row in ctx.feed.rows("trips.txt") if "trip_id" in row}
+    location_types = ctx.location_types()
+    trip_routes: dict[str, str | None] = {}
+    for trip in ctx.feed.rows("trips.txt"):
+        if "trip_id" in trip:
+            trip_routes.setdefault(trip["trip_id"], trip.get("route_id"))  # the first row, as for Trip
     seen: dict[tuple[str, ...], int] = {}
     for row in ctx.feed.rows(FILE, ctx.problems):
         values = tuple(row.get(column) or "" for column in KEY)
@@ -89,20 +91,24 @@ def _require_with(ctx: Context, row, kind: int, *columns: str) -> None:
                         f"transfer_type {kind} では {column} が必須です")
 
 
-def _check_stops(ctx: Context, row, kind: int | None, location_types: dict[str, str]) -> None:
-    """A stop is a platform or a station (a station means all its platforms); 4 and 5 need a platform."""
+def _check_stops(ctx: Context, row, kind: int | None, location_types: dict[str, int | None]) -> None:
+    """A stop is a platform or a station (a station means all its platforms); 4 and 5 need a platform.
+
+    Only the other valid location types (2 to 4) are reported here; a value that is not one is
+    reported once, with the stop.
+    """
     for column in ("from_stop_id", "to_stop_id"):
         stop_id = row.get(column)
         location_type = location_types.get(stop_id) if stop_id is not None else None
         if location_type is None:
-            continue  # empty, or reported as ref-missing
-        if location_type not in ("0", "1"):
+            continue  # empty, reported as ref-missing, or an invalid value reported with the stop
+        if location_type in (2, 3, 4):
             ctx.problem(row, column, "not-allowed",
                         f"stop {stop_id!r} has location_type {location_type}; a transfer is between platforms "
                         "(0) or stations (1)",
                         f"停留所 {stop_id!r} の location_type は {location_type} です。"
                         "乗継は乗り場（0）か駅（1）の間です")
-        elif location_type == "1" and kind in (4, 5):
+        elif location_type == 1 and kind in (4, 5):
             ctx.problem(row, column, "not-allowed",
                         f"stop {stop_id!r} is a station (location_type 1); transfer_type {kind} needs a platform",
                         f"停留所 {stop_id!r} は駅（location_type 1）です。transfer_type {kind} では乗り場を指定します")
