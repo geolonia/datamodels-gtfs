@@ -11,12 +11,13 @@ JSON Schema では確かめられない GTFS-JP 第4.0版 第2部の規則によ
 これから作ります（まだありません）。
 
 > **Status: early development.** Converted so far: `feed_info.txt` → FeedInfo, `agency.txt` → Agency,
-> `stops.txt` → Stop, `routes.txt` → Route, `calendar.txt` → Calendar, `calendar_dates.txt` →
-> CalendarDate, `trips.txt` → Trip, `stop_times.txt` → StopTime and `frequencies.txt` → Frequency. The plan and the order of the next types are in
+> `stops.txt` → Stop, `routes.txt` → Route, `shapes.txt` → Shape, `calendar.txt` → Calendar,
+> `calendar_dates.txt` → CalendarDate, `trips.txt` → Trip, `stop_times.txt` → StopTime and
+> `frequencies.txt` → Frequency. The plan and the order of the next types are in
 > [#1](https://github.com/geolonia/datamodels-gtfs/issues/1).
 >
 > **開発の初期段階です。** 今は `feed_info.txt` → FeedInfo、`agency.txt` → Agency、`stops.txt` → Stop、
-> `routes.txt` → Route、`calendar.txt` → Calendar、`calendar_dates.txt` → CalendarDate、
+> `routes.txt` → Route、`shapes.txt` → Shape、`calendar.txt` → Calendar、`calendar_dates.txt` → CalendarDate、
 > `trips.txt` → Trip、`stop_times.txt` → StopTime、`frequencies.txt` → Frequency を変換します。計画と次に対応する型の順番は
 > [#1](https://github.com/geolonia/datamodels-gtfs/issues/1) にあります。
 
@@ -61,6 +62,10 @@ datamodels-gtfs validate entities.jsonl
   small (the 1.1 million stop times of the Toei bus feed take about 20 seconds and 90 MB). If the
   rows of a trip are not together in the file, the checks along a trip only see each run of rows,
   and one warning says so.
+- Each `shape_id` of `shapes.txt` becomes one Shape: its points, in `shape_pt_sequence` order, make a
+  LineString, and their `shape_dist_traveled` values the array `shapePtDistTraveled`, written only
+  when every point has one and they increase. The points are kept in memory until the file is read
+  (the 748 shapes of the Toei bus feed take under a second).
 - Problems go to standard error with file, line and column, in English or Japanese (`--lang`, or
   from `LANG`); `--problems-json` also writes them as JSON. Exit codes: 0 when there are no errors
   (warnings only), 1 when the feed has errors (the entities are still written), 2 when the tool
@@ -83,6 +88,10 @@ datamodels-gtfs validate entities.jsonl
   `stop_times.txt` は 1 行ずつ読むので、メモリはあまり使いません（都営バスの 110 万件の停車時刻で
   約 20 秒、90 MB）。便の行がファイルの中でまとまっていないときは、便に沿った検査は続いた行の中だけで行い、
   そのことを 1 回だけ警告します。
+- `shapes.txt` は `shape_id` ごとに 1 つの Shape にします。点を `shape_pt_sequence` の順に並べて
+  LineString にし、`shape_dist_traveled` の値を配列 `shapePtDistTraveled` にします。配列は、すべての点に
+  値があり、増えていくときだけ書きます。点はファイルを読み終えるまでメモリに置きます（都営バスの 748 の形状で
+  1 秒かかりません）。
 - 問題は標準エラーに、ファイル、行、列とともに英語か日本語で出ます（`--lang`、または `LANG`
   から）。`--problems-json` で JSON にも書きます。終了コードは、エラーが無ければ（警告だけなら）0、
   フィードにエラーがあれば 1（エンティティは書きます）、ツールが動けないとき（フィードが無い、

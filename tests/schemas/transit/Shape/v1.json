@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://datamodels.jp/schema/transit/Shape/v1.1.0.json",
+  "title": "Shape",
+  "description": "The path vehicles take on a trip, from shapes.txt of a GTFS-JP feed (version 4.0): all rows of one shape_id, in the order of shape_pt_sequence, as one GeoJSON LineString",
+  "x-version": "1.1.0",
+  "x-license-url": "https://datamodels.jp/LICENSE-CONTENT",
+  "x-model-tags": "transit, GTFS, GTFS-JP, shape, path, Japan",
+  "x-derived-from": "https://www.mlit.go.jp/commmmons/document/007/",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uri",
+      "description": "Entity id (URN)"
+    },
+    "type": {
+      "type": "string",
+      "const": "Shape",
+      "description": "Entity type"
+    },
+    "@context": {
+      "description": "JSON-LD context of the entity, optional: a context URL or a list of context URLs",
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uri"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "minItems": 1
+        }
+      ]
+    },
+    "shapeId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Shape id (shape_id)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/shapeId"
+    },
+    "location": {
+      "$ref": "https://datamodels.jp/schema/common/Geometry/v1.0.0.json",
+      "properties": {
+        "type": {
+          "const": "LineString"
+        }
+      },
+      "description": "The path as a LineString: the points are shape_pt_lon and shape_pt_lat of shapes.txt, in the order of shape_pt_sequence",
+      "x-ngsi": {
+        "type": "GeoProperty",
+        "model": "https://datamodels.jp/ns/common/Geometry"
+      },
+      "x-iri": "https://uri.etsi.org/ngsi-ld/location"
+    },
+    "shapePtDistTraveled": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "minimum": 0
+      },
+      "minItems": 2,
+      "description": "Distance from the start to each point, in metres (shape_dist_traveled): as many values as location has points, in the same order, increasing. Left out when shapes.txt has none. A JsonProperty, so the order of the values is kept",
+      "x-ngsi": {
+        "type": "JsonProperty"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/shapePtDistTraveled"
+    }
+  },
+  "required": [
+    "id",
+    "type",
+    "shapeId",
+    "location"
+  ],
+  "additionalProperties": false
+}
