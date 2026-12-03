@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 from ..ngsi import language_property, ordered
-from .calendar import neither
+from .calendar import check_files
 from .context import Context
 
 TYPE = "Trip"
@@ -48,11 +48,10 @@ def convert(ctx: Context) -> Iterator[dict]:
     if not ctx.feed.has(FILE):
         ctx.missing_file(FILE)
         return
-    has_calendar = ctx.feed.has("calendar.txt") or ctx.feed.has("calendar_dates.txt")
-    if not has_calendar and ctx.once("no-calendar"):
-        ctx.problems.add(neither())  # once for the feed, not for each trip
+    has_calendar = check_files(ctx)  # once for the feed, not for each trip
     services = ctx.table_ids("calendar.txt", "service_id") | ctx.table_ids("calendar_dates.txt", "service_id")
-    continuous = _continuous_routes(ctx)
+    continuous_routes = _continuous_routes(ctx)
+    continuous_trips = _continuous_trips(ctx)
     seen: dict[str, int] = {}
     for row in ctx.feed.rows(FILE, ctx.problems):
         trip_id = row.get("trip_id")
@@ -86,15 +85,29 @@ def convert(ctx: Context) -> Iterator[dict]:
         shape = ctx.ref(row, "shape_id", "Shape", "shapes.txt", "shape_id")
         if shape is not None:
             entity["shape"] = shape
-        elif row.get("route_id") in continuous:
+        elif row.get("route_id") in continuous_routes or trip_id in continuous_trips:
             ctx.problem(row, "shape_id", "required-missing",
-                        "shape_id is required: the route allows boarding or alighting anywhere "
-                        "(continuous_pickup or continuous_drop_off)",
-                        "路線がフリー乗降（continuous_pickup か continuous_drop_off）のため、shape_id が必須です")
+                        "shape_id is required: the trip allows boarding or alighting anywhere "
+                        "(continuous_pickup or continuous_drop_off in routes.txt or stop_times.txt)",
+                        "フリー乗降（routes.txt か stop_times.txt の continuous_pickup か continuous_drop_off）"
+                        "のある便のため、shape_id が必須です")
         yield ordered(entity, KINDS)
 
 
 def _continuous_routes(ctx: Context) -> set[str]:
-    """The route_ids whose routes.txt row allows continuous stopping (stop_times.txt is checked later, #1)."""
+    """The route_ids whose routes.txt row allows continuous stopping."""
     return {row["route_id"] for row in ctx.feed.rows("routes.txt") if "route_id" in row
+            and (row.get("continuous_pickup") in CONTINUOUS or row.get("continuous_drop_off") in CONTINUOUS)}
+
+
+def _continuous_trips(ctx: Context) -> set[str]:
+    """The trip_ids with continuous stopping on some stop_times.txt row.
+
+    stop_times.txt is often the largest file, so it is read only when its header has the columns.
+    Its own problems are reported when StopTime is converted.
+    """
+    columns = {"continuous_pickup", "continuous_drop_off"}
+    if not columns & set(ctx.feed.header("stop_times.txt")):
+        return set()
+    return {row["trip_id"] for row in ctx.feed.rows("stop_times.txt") if "trip_id" in row
             and (row.get("continuous_pickup") in CONTINUOUS or row.get("continuous_drop_off") in CONTINUOUS)}

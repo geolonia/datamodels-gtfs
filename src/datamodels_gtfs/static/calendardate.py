@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 from ..ngsi import ordered
+from .calendar import check_files
 from .context import Context
 
 TYPE = "CalendarDate"
@@ -14,8 +15,9 @@ KINDS = {"serviceId": "Property", "date": "Property", "exceptionType": "Property
 
 
 def convert(ctx: Context) -> Iterator[dict]:
-    # Conditionally required; Calendar reports a feed with neither file.
+    # Conditionally required; a feed with neither calendar file is reported once.
     if not ctx.feed.has(FILE):
+        check_files(ctx)
         return
     seen: dict[str, int] = {}
     for row in ctx.feed.rows(FILE, ctx.problems):

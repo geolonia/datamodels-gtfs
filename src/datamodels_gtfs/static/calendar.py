@@ -18,8 +18,7 @@ KINDS = {"serviceId": "Property", **{day: "Property" for day in DAYS}, "startDat
 def convert(ctx: Context) -> Iterator[dict]:
     # calendar.txt is conditionally required: a feed may give every service day in calendar_dates.txt.
     if not ctx.feed.has(FILE):
-        if not ctx.feed.has("calendar_dates.txt") and ctx.once("no-calendar"):
-            ctx.problems.add(neither())
+        check_files(ctx)
         return
     seen: dict[str, int] = {}
     for row in ctx.feed.rows(FILE, ctx.problems):
@@ -38,17 +37,29 @@ def convert(ctx: Context) -> Iterator[dict]:
                 entity[day] = value == 1
         start = ctx.date(row, "start_date")
         end = ctx.date(row, "end_date")
+        if start is not None and end is not None and end < start:
+            # Reported and left out, as other invalid values are; one day (start == end) is fine.
+            ctx.problem(row, "end_date", "out-of-range", f"end_date {end} is before start_date {start}",
+                        f"end_date {end} が start_date {start} より前です")
+            end = None
         if start is not None:
             entity["startDate"] = start
         if end is not None:
             entity["endDate"] = end
-        if start is not None and end is not None and end < start:
-            ctx.problem(row, "end_date", "out-of-range", f"end_date {end} is before start_date {start}",
-                        f"end_date {end} が start_date {start} より前です")
         yield ordered(entity, KINDS)
 
 
-def neither():
+def check_files(ctx: Context) -> bool:
+    """True when the feed has calendar.txt or calendar_dates.txt; otherwise one problem for the feed,
+    whichever of Calendar, CalendarDate and Trip is converted first."""
+    if ctx.feed.has(FILE) or ctx.feed.has("calendar_dates.txt"):
+        return True
+    if ctx.once("no-calendar"):
+        ctx.problems.add(_neither())
+    return False
+
+
+def _neither():
     from ..problems import Problem
 
     return Problem("file-missing", "the feed has neither calendar.txt nor calendar_dates.txt; one is required",

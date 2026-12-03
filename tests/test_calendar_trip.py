@@ -294,3 +294,47 @@ def test_every_trip_field(make_feed, schemas):
     }
     assert len(problems) == 0
     assert errors(kv, schemas) == []
+
+
+# From CodeRabbit on #4
+
+def test_reversed_dates_leave_out_the_end(make_feed):
+    path = make_feed({"calendar.txt": CALENDAR_HEADER + "A,1,1,1,1,1,0,0,20260401,20250331\n"
+                      + "B,0,0,0,0,0,1,0,20260815,20260815\n"})   # one day is fine
+    (a, b), problems = run(path, ["Calendar"])
+    assert a["startDate"] == "2026-04-01" and "endDate" not in a
+    assert b["startDate"] == b["endDate"] == "2026-08-15"
+    assert [(p.code, p.line, p.column) for p in problems] == [("out-of-range", 2, "end_date")]
+
+
+def test_neither_calendar_file_with_calendar_dates_only_selected(make_feed):
+    path = make_feed({"agency.txt": AGENCY})
+    _, problems = run(path, ["CalendarDate"])
+    assert [p.code for p in problems] == ["file-missing"]
+    _, problems = run(path, ["CalendarDate", "Trip"])
+    assert [p.code for p in problems] == ["file-missing", "file-missing"]  # the second is trips.txt
+    assert problems.items[1].file == "trips.txt"
+
+
+def test_continuous_stopping_in_stop_times_needs_a_shape(make_feed):
+    path = make_feed({
+        "agency.txt": AGENCY, "calendar.txt": CALENDAR_HEADER + WEEKDAY,
+        "routes.txt": "route_id,agency_id,route_short_name,route_type,continuous_pickup\nR1,A1,1,3,1\n",
+        "trips.txt": TRIP_HEADER + "R1,平日,T1,,,,\n" + "R1,平日,T2,,,,\n",
+        "stop_times.txt": "trip_id,arrival_time,departure_time,stop_id,stop_sequence,continuous_pickup\n"
+        "T1,08:00:00,08:00:00,S1,1,\n"
+        "T1,08:10:00,08:10:00,S2,2,0\n"       # continuous stopping on part of T1
+        "T2,09:00:00,09:00:00,S1,1,1\n",
+    })
+    _, problems = run(path, ["Trip"])
+    assert [(p.code, p.line, p.column) for p in problems] == [("required-missing", 2, "shape_id")]
+    assert "stop_times.txt" in problems.items[0].en
+
+
+def test_feed_header(make_feed):
+    from datamodels_gtfs.feed import Feed
+
+    path = make_feed({"stop_times.txt": " trip_id ,stop_id\nT1,S1\n"}, bom=True)
+    with Feed(path) as feed:
+        assert feed.header("stop_times.txt") == ["trip_id", "stop_id"]
+        assert feed.header("nope.txt") == []
