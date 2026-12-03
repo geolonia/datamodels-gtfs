@@ -46,6 +46,9 @@ class Context:
     converted_tables: set[str] = field(default_factory=set)
     _ids: dict[tuple[str, str], set[str]] = field(default_factory=dict)
     _once: set[str] = field(default_factory=set)
+    selected: set[str] = field(default_factory=set)  # the types converted in this run
+    _location_types: dict[str, int | None] | None = None
+    _location_texts: dict[str, str] = field(default_factory=dict)  # stop_id → a location_type that is not a number
 
     @classmethod
     def open(cls, feed: Feed, feed_key: str, problems: Problems | None = None, strict: bool = False) -> Context:
@@ -253,6 +256,42 @@ class Context:
         if key not in self._ids:
             self._ids[key] = {row[column] for row in self.feed.rows(file) if column in row}
         return self._ids[key]
+
+    def location_types(self) -> dict[str, int | None]:
+        """stop_id → location_type of stops.txt (read once): empty is 0; a value that is not a whole number
+        is None (the Stop converter reports it). The first row of a repeated stop_id counts, as for Stop.
+        """
+        if self._location_types is None:
+            types: dict[str, int | None] = {}
+            for row in self.feed.rows("stops.txt"):
+                stop_id = row.get("stop_id")
+                if stop_id is None or stop_id in types:
+                    continue
+                text = row.get("location_type")
+                types[stop_id] = 0 if text is None else int(text) if INTEGER.fullmatch(text) else None
+                if types[stop_id] is None:
+                    self._location_texts[stop_id] = text
+            self._location_types = types
+        return self._location_types
+
+    def location_type(self, row: Row, column: str) -> int | None:
+        """The location_type of the stop that ``column`` names; None when unknown or not a whole number.
+
+        A value that is not a whole number is reported by the Stop converter; when Stop is not converted
+        in this run, it is reported here instead, once per stop.
+        """
+        stop_id = row.get(column)
+        if stop_id is None:
+            return None
+        value = self.location_types().get(stop_id)
+        text = self._location_texts.get(stop_id)
+        if text is not None and "Stop" not in self.selected and self.once(f"location-type:{stop_id}"):
+            self.problem(row, column, "not-integer",
+                         f"stop {stop_id!r} has location_type {text!r}, which is not a whole number (said once "
+                         "for the stop)",
+                         f"停留所 {stop_id!r} の location_type {text!r} は整数ではありません"
+                         "（停留所ごとに 1 回だけ報告）")
+        return value
 
     def ref(self, row: Row, column: str, entity_type: str, file: str, id_column: str) -> str | None:
         """The id of the entity that ``column`` refers to (datamodels-toolkit#176).

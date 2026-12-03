@@ -72,8 +72,6 @@ def convert(ctx: Context) -> Iterator[dict]:
     if not ctx.feed.has(FILE):
         ctx.missing_file(FILE)
         return
-    location_types = {row["stop_id"]: row.get("location_type") for row in ctx.feed.rows("stops.txt")
-                      if "stop_id" in row}
     lines: dict[int, int] = {}  # stop_sequence → line, within the current run
     ends: dict[str, tuple[_Stop, _Stop]] = {}  # trip_id → (lowest, highest stop_sequence)
     run_trip: str | None = None
@@ -129,8 +127,8 @@ def convert(ctx: Context) -> Iterator[dict]:
         stop = ctx.ref(row, "stop_id", "Stop", "stops.txt", "stop_id")
         if stop is not None:
             entity["stop"] = stop
-            kind = location_types.get(row["stop_id"], "0")
-            if kind not in (None, "0"):
+            kind = ctx.location_type(row, "stop_id")
+            if kind is not None and kind != 0:  # None: unknown, or not a whole number (reported once)
                 ctx.problem(row, "stop_id", "not-allowed",
                             f"stop {row['stop_id']!r} has location_type {kind}; a stop time is at a platform or "
                             "pole (location_type 0)",

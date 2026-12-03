@@ -224,3 +224,11 @@ def test_headsign_translation_by_record_wins_over_field_value(make_feed):
         "stop_times,stop_headsign,en,Generic,,,水道橋駅\n"})
     first = run(path)[0][0]
     assert first["stopHeadsign"] == {"languageMap": {"ja": "水道橋駅", "en": "Specific"}}
+
+
+def test_location_type_with_leading_zero(make_feed):
+    stops = STOPS + "P4,乗り場4,35.0,139.0,00,\n" "P5,乗り場5,35.0,139.0,x,\n"
+    path = make_feed({"stops.txt": stops, "trips.txt": TRIPS, "stop_times.txt": HEADER +
+                      "T1,08:00:00,08:00:00,P4,1,,,,,\n" "T1,08:10:00,08:10:00,P5,2,,,,,\n"})
+    # 00 is a platform; x is reported once here, since Stop is not converted in this run
+    assert found(run(path)[1]) == [("not-integer", 3, "stop_id")]

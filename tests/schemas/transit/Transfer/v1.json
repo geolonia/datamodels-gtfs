@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://datamodels.jp/schema/transit/Transfer/v1.1.0.json",
+  "title": "Transfer",
+  "description": "One row of transfers.txt of a GTFS-JP feed (version 4.0): a rule for changing between stops, routes or trips, such as a recommended or timed transfer point, a minimum transfer time, no transfer, or staying on the same vehicle",
+  "x-version": "1.1.0",
+  "x-license-url": "https://datamodels.jp/LICENSE-CONTENT",
+  "x-model-tags": "transit, GTFS, GTFS-JP, transfer, Japan",
+  "x-derived-from": "https://www.mlit.go.jp/commmmons/document/007/",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uri",
+      "description": "Entity id (URN)"
+    },
+    "type": {
+      "type": "string",
+      "const": "Transfer",
+      "description": "Entity type"
+    },
+    "@context": {
+      "description": "JSON-LD context of the entity, optional: a context URL or a list of context URLs",
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uri"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "minItems": 1
+        }
+      ]
+    },
+    "fromStop": {
+      "type": "string",
+      "format": "uri",
+      "description": "Stop the transfer starts from; a parent station means all its platforms (from_stop_id)",
+      "x-ngsi": {
+        "type": "Relationship",
+        "target": "https://datamodels.jp/ns/transit/Stop"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/fromStop"
+    },
+    "toStop": {
+      "type": "string",
+      "format": "uri",
+      "description": "Stop the transfer ends at; a parent station means all its platforms (to_stop_id)",
+      "x-ngsi": {
+        "type": "Relationship",
+        "target": "https://datamodels.jp/ns/transit/Stop"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/toStop"
+    },
+    "fromRoute": {
+      "type": "string",
+      "format": "uri",
+      "description": "Route the transfer starts from (from_route_id)",
+      "x-ngsi": {
+        "type": "Relationship",
+        "target": "https://datamodels.jp/ns/transit/Route"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/fromRoute"
+    },
+    "toRoute": {
+      "type": "string",
+      "format": "uri",
+      "description": "Route the transfer ends at (to_route_id)",
+      "x-ngsi": {
+        "type": "Relationship",
+        "target": "https://datamodels.jp/ns/transit/Route"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/toRoute"
+    },
+    "fromTrip": {
+      "type": "string",
+      "format": "uri",
+      "description": "Trip the transfer starts from (from_trip_id)",
+      "x-ngsi": {
+        "type": "Relationship",
+        "target": "https://datamodels.jp/ns/transit/Trip"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/fromTrip"
+    },
+    "toTrip": {
+      "type": "string",
+      "format": "uri",
+      "description": "Trip the transfer ends at (to_trip_id)",
+      "x-ngsi": {
+        "type": "Relationship",
+        "target": "https://datamodels.jp/ns/transit/Trip"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/toTrip"
+    },
+    "transferType": {
+      "type": "integer",
+      "enum": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "description": "Kind of transfer (transfer_type): 0 recommended transfer point, 1 timed transfer, 2 transfer needing time (minTransferTime), 3 no transfer, 4 in-seat transfer on the same vehicle, 5 same vehicle but riders must alight and board again",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/transferType"
+    },
+    "minTransferTime": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Time the transfer takes (min_transfer_time), in seconds; required for transferType 2",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/minTransferTime"
+    }
+  },
+  "required": [
+    "id",
+    "type",
+    "transferType"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "transferType": {
+            "enum": [
+              1,
+              2,
+              3
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "fromStop",
+          "toStop"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "transferType": {
+            "enum": [
+              4,
+              5
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "fromTrip",
+          "toTrip"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "transferType": {
+            "const": 2
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "minTransferTime"
+        ]
+      }
+    }
+  ],
+  "additionalProperties": false
+}

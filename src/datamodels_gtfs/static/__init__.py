@@ -7,12 +7,12 @@ from collections.abc import Iterable, Iterator
 from ..feed import Feed
 from ..ngsi import normalize
 from ..problems import Problems
-from . import agency, calendar, calendardate, feedinfo, frequency, route, shape, stop, stoptime, trip
+from . import agency, calendar, calendardate, feedinfo, frequency, route, shape, stop, stoptime, transfer, trip
 from .context import Context
 
 # Converters in the order their entities are written. More types follow (#1).
 CONVERTERS = {m.TYPE: m for m in (feedinfo, agency, stop, route, shape, calendar, calendardate, trip, stoptime,
-                                  frequency)}
+                                  frequency, transfer)}
 
 TYPES = tuple(CONVERTERS)
 
@@ -29,6 +29,7 @@ def convert(feed: Feed, feed_key: str, types: Iterable[str] | None = None, norma
     if unknown:
         raise ValueError(f"unknown type(s): {', '.join(unknown)}; known: {', '.join(TYPES)}")
     ctx = Context.open(feed, feed_key, problems, strict)
+    ctx.selected = set(selected)
     for name in TYPES:
         if name not in selected:
             continue
