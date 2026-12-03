@@ -258,7 +258,8 @@ def test_all_types_in_order(schemas):
     entities, problems = run(FIXTURES / "toei-bus", feed_key="8000020130001-toeibus")
     types = [e["type"] for e in entities]
     assert types == (["FeedInfo", "Agency"] + ["Stop"] * 71 + ["Route"] * 3 + ["Shape"] * 3 + ["Calendar"] * 60
-                     + ["CalendarDate"] * 324 + ["Trip"] * 6 + ["StopTime"] * 64)
+                     + ["CalendarDate"] * 324 + ["Trip"] * 6 + ["StopTime"] * 64
+                     + ["FareAttribute"] * 43 + ["FareRule"] * 3)
     assert json.dumps(entities[0], ensure_ascii=False).startswith('{"id": "urn:ngsi-ld:FeedInfo:')
     assert {p.code for p in problems} == {"reading-missing"}
 

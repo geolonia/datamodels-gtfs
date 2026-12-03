@@ -13,12 +13,13 @@ JSON Schema では確かめられない GTFS-JP 第4.0版 第2部の規則によ
 > **Status: early development.** Converted so far: `feed_info.txt` → FeedInfo, `agency.txt` → Agency,
 > `stops.txt` → Stop, `routes.txt` → Route, `shapes.txt` → Shape, `calendar.txt` → Calendar,
 > `calendar_dates.txt` → CalendarDate, `trips.txt` → Trip, `stop_times.txt` → StopTime,
-> `frequencies.txt` → Frequency and `transfers.txt` → Transfer. The plan and the order of the next types are in
+> `frequencies.txt` → Frequency, `transfers.txt` → Transfer, `fare_attributes.txt` →
+> FareAttribute and `fare_rules.txt` → FareRule. The plan and the order of the next types are in
 > [#1](https://github.com/geolonia/datamodels-gtfs/issues/1).
 >
 > **開発の初期段階です。** 今は `feed_info.txt` → FeedInfo、`agency.txt` → Agency、`stops.txt` → Stop、
 > `routes.txt` → Route、`shapes.txt` → Shape、`calendar.txt` → Calendar、`calendar_dates.txt` → CalendarDate、
-> `trips.txt` → Trip、`stop_times.txt` → StopTime、`frequencies.txt` → Frequency、`transfers.txt` → Transfer を変換します。計画と次に対応する型の順番は
+> `trips.txt` → Trip、`stop_times.txt` → StopTime、`frequencies.txt` → Frequency、`transfers.txt` → Transfer、`fare_attributes.txt` → FareAttribute、`fare_rules.txt` → FareRule を変換します。計画と次に対応する型の順番は
 > [#1](https://github.com/geolonia/datamodels-gtfs/issues/1) にあります。
 
 ## Install / インストール
@@ -70,6 +71,10 @@ datamodels-gtfs validate entities.jsonl
   the catalog says; the id stays the same when rows are reordered. Besides the stops, trips and
   minimum time that each `transfer_type` needs, the tool checks that a trip belongs to the route
   on the same side and that types 4 and 5 name platforms, not stations.
+- Fares (Fares V1): `price` is whole yen (`210.00` is read as 210); an empty `transfers` means
+  unlimited transfers and is left out. A FareRule's id ends in a hash of its five columns, like a
+  Transfer's; its zones are checked against the `zone_id` values of `stops.txt`. A missing
+  `fare_attributes.txt` is a warning: GTFS-JP requires it unless the fares are too complex for it.
 - Problems go to standard error with file, line and column, in English or Japanese (`--lang`, or
   from `LANG`); `--problems-json` also writes them as JSON. Exit codes: 0 when there are no errors
   (warnings only), 1 when the feed has errors (the entities are still written), 2 when the tool
@@ -99,6 +104,10 @@ datamodels-gtfs validate entities.jsonl
 - `transfers.txt` には id の列が無いので、Transfer の id の末尾は、カタログのとおりキーの 6 列から作るハッシュです。
   行を並べ替えても id は変わりません。`transfer_type` ごとに必要な停留所、便、最小乗継時間のほか、同じ側の便が
   その路線に属すること、4 と 5 が駅ではなく乗り場を指すことも確かめます。
+- 運賃（Fares V1）：`price` は円単位の整数です（`210.00` は 210 と読みます）。空の `transfers` は乗り換えが
+  何回でもできることで、属性を省きます。FareRule の id の末尾は、Transfer と同じく 5 列から作るハッシュです。
+  ゾーンは `stops.txt` の `zone_id` と照らし合わせます。`fare_attributes.txt` が無いときは警告です。運賃が
+  複雑で表せない場合を除き、GTFS-JP では必須です。
 - 問題は標準エラーに、ファイル、行、列とともに英語か日本語で出ます（`--lang`、または `LANG`
   から）。`--problems-json` で JSON にも書きます。終了コードは、エラーが無ければ（警告だけなら）0、
   フィードにエラーがあれば 1（エンティティは書きます）、ツールが動けないとき（フィードが無い、
