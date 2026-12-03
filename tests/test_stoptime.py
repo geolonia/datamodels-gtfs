@@ -138,3 +138,65 @@ def test_missing_stop_times(make_feed):
     entities, problems = run(make_feed({"trips.txt": TRIPS}))
     assert entities == []
     assert [(p.code, p.file) for p in problems] == [("file-missing", "stop_times.txt")]
+
+
+# From the self-review
+
+def test_ends_not_reported_twice(make_feed):
+    path = feed(make_feed,
+                "T1,xx,08:00:00,P1,1,,,,,\n"           # 2: invalid arrival at the first stop: not-time only
+                "T1,08:10:00,08:10:00,P2,2,,,,,\n"
+                "T1,,,P3,3,,,,,1\n"                     # 4: last stop, timepoint 1: reported once each
+                "T2,,,P1,1,,,,,\n")                     # 5: one-row trip without times
+    _, problems = run(path)
+    assert found(problems) == [
+        ("not-time", 2, "arrival_time"),
+        ("required-missing", 4, "arrival_time"),
+        ("required-missing", 4, "departure_time"),
+        ("required-missing", 5, "arrival_time"),
+        ("required-missing", 5, "departure_time"),
+    ]
+
+
+def test_skipped_row_hides_the_ends(make_feed):
+    path = feed(make_feed,
+                "T1,08:00:00,08:00:00,P1,x,,,,,\n"      # 2: skipped: the real first stop is unknown
+                "T1,,,P2,2,,,,,\n"                      # 3: not reported as the first stop
+                "T1,08:10:00,08:10:00,P3,3,,,,,\n")
+    _, problems = run(path)
+    assert found(problems) == [("not-integer", 2, "stop_sequence")]
+
+
+def test_duplicate_across_split_runs(make_feed):
+    path = feed(make_feed,
+                "T1,08:00:00,08:00:00,P1,1,,,,,\n"
+                "T2,09:00:00,09:00:00,P1,1,,,,,\n"
+                "T1,08:10:00,08:10:00,P2,01,,,,,\n"     # 4: stop_sequence 1 again, in another run
+                "T1,08:20:00,08:20:00,P3,2,,,,,\n")
+    entities, problems = run(path)
+    assert [e["id"] for e in entities].count(f"urn:ngsi-ld:StopTime:{KEY}:T1:1") == 2
+    assert found(problems) == [
+        ("stop-times-not-grouped", 4, "trip_id"),
+        ("duplicate-id", 4, "stop_sequence"),
+    ]
+
+
+def test_unsorted_sequence_within_a_run(make_feed):
+    path = feed(make_feed,
+                "T1,08:20:00,08:20:00,P3,3,,,,300,\n"
+                "T1,08:00:00,08:00:00,P1,1,,,,0,\n"
+                "T1,08:25:00,08:25:00,P2,2,,,,350,\n")  # 4: later than stop 3 and farther
+    _, problems = run(path)
+    assert found(problems) == [
+        ("out-of-range", 2, "arrival_time"),
+        ("out-of-range", 2, "shape_dist_traveled"),
+    ]
+
+
+def test_headsign_translation_by_normalised_sequence(make_feed):
+    path = feed(make_feed, "T1,08:00:00,08:00:00,P1,01,水道橋駅,,,,\n" "T1,08:10:00,08:10:00,P2,2,,,,,\n", **{
+        "translations.txt": "table_name,field_name,language,translation,record_id,record_sub_id,field_value\n"
+        "stop_times,stop_headsign,en,Suidobashi Sta.,T1,1,\n"})
+    first = run(path)[0][0]
+    assert first["stopHeadsign"] == {"languageMap": {"ja": "水道橋駅", "en": "Suidobashi Sta."}}
+    assert len(run(path)[1]) == 0
