@@ -80,7 +80,7 @@ def convert(ctx: Context) -> Iterator[dict]:
     run: list[_Stop] = []
     finished: set[str] = set()
     split: set[str] = set()  # trips whose rows are not together
-    incomplete: set[str] = set()  # trips with a skipped row: their ends are not known
+    incomplete: set[str] = set()  # trips with a row whose stop_sequence is unknown: their ends are not known
     skipped: set[int] = set()  # lines of rows skipped as duplicates within a run
     for row in ctx.feed.rows(FILE, ctx.problems):
         ctx.require(row, "trip_id", "stop_id", "stop_sequence")
@@ -109,8 +109,7 @@ def convert(ctx: Context) -> Iterator[dict]:
                         "the row is skipped",
                         f"trip_id {trip_id!r} / stop_sequence {sequence} は {lines[sequence]} 行目にもあるため、"
                         "この行は使いません")
-            skipped.add(row.line)
-            incomplete.add(trip_id)
+            skipped.add(row.line)  # the row first written with this stop_sequence stays: the ends are known
             continue
         lines[sequence] = row.line
 
@@ -140,10 +139,7 @@ def convert(ctx: Context) -> Iterator[dict]:
         entity["stopSequence"] = sequence
         # record_sub_id is the stop_sequence as written; one written without leading zeros matches too.
         headsign = ctx.language_map(TABLE, "stop_headsign", row, record_id=trip_id,
-                                    record_sub_id=row.get("stop_sequence"))
-        if row.get("stop_sequence") != str(sequence):
-            headsign = {**ctx.language_map(TABLE, "stop_headsign", row, record_id=trip_id,
-                                           record_sub_id=str(sequence)), **headsign}
+                                    record_sub_id=(row["stop_sequence"], str(sequence)))
         if headsign:
             entity["stopHeadsign"] = language_property(headsign)
         for attr, column, allowed in INTEGERS:
@@ -210,8 +206,8 @@ def _check_run(ctx: Context, trip_id: str | None, run: list[_Stop]) -> None:
 def _check_ends(ctx: Context, ends: dict[str, tuple[_Stop, _Stop]]) -> None:
     """GTFS-JP: the first and the last stop of a trip have an arrival and a departure time.
 
-    Trips with a skipped row are left out (their real first or last stop may be the skipped one), and a
-    time already reported on its row is not reported again.
+    Trips with a row whose stop_sequence is unknown are left out (their real first or last stop may be
+    that row), and a time already reported on its row is not reported again.
     """
     for low, high in ends.values():
         for stop, which_en, which_ja in ((low, "first", "始発"), (high, "last", "終着")):

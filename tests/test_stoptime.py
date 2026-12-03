@@ -200,3 +200,27 @@ def test_headsign_translation_by_normalised_sequence(make_feed):
     first = run(path)[0][0]
     assert first["stopHeadsign"] == {"languageMap": {"ja": "水道橋駅", "en": "Suidobashi Sta."}}
     assert len(run(path)[1]) == 0
+
+
+# From the CodeRabbit review
+
+def test_duplicate_keeps_the_ends(make_feed):
+    path = feed(make_feed,
+                "T1,,,P1,1,,,,,0\n"                     # 2: first stop without times: still reported
+                "T1,08:10:00,08:10:00,P2,2,,,,,\n"
+                "T1,08:20:00,08:20:00,P3,2,,,,,\n")     # 4: duplicate: skipped, the ends stay known
+    _, problems = run(path)
+    assert found(problems) == [
+        ("duplicate-id", 4, "stop_sequence"),
+        ("required-missing", 2, "arrival_time"),
+        ("required-missing", 2, "departure_time"),
+    ]
+
+
+def test_headsign_translation_by_record_wins_over_field_value(make_feed):
+    path = feed(make_feed, "T1,08:00:00,08:00:00,P1,01,水道橋駅,,,,\n" "T1,08:10:00,08:10:00,P2,2,,,,,\n", **{
+        "translations.txt": "table_name,field_name,language,translation,record_id,record_sub_id,field_value\n"
+        "stop_times,stop_headsign,en,Specific,T1,1,\n"
+        "stop_times,stop_headsign,en,Generic,,,水道橋駅\n"})
+    first = run(path)[0][0]
+    assert first["stopHeadsign"] == {"languageMap": {"ja": "水道橋駅", "en": "Specific"}}

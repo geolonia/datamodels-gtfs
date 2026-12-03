@@ -76,7 +76,7 @@ class Context:
         return entity_id(entity_type, self.feed_key, *gtfs_ids)
 
     def language_map(self, table: str, field_name: str, row: Row, record_id: str | None = None,
-                     record_sub_id: str | None = None) -> dict[str, str]:
+                     record_sub_id: str | tuple[str, ...] | None = None) -> dict[str, str]:
         assert self.translations is not None
         return self.translations.language_map(table, field_name, row.get(field_name), self.language,
                                               record_id, record_sub_id, self.problems, row)

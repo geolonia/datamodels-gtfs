@@ -104,9 +104,12 @@ class Translations:
         langs[lang] = _Entry(text, row.line)
 
     def language_map(self, table: str, field: str, text: str | None, lang: str,
-                     record_id: str | None = None, record_sub_id: str | None = None,
+                     record_id: str | None = None, record_sub_id: str | tuple[str, ...] | None = None,
                      problems: Problems | None = None, row=None) -> dict[str, str]:
         """The value of one field in every language: ``text`` in ``lang``, plus its translations.
+
+        ``record_sub_id`` may be several candidates, the first preferred (a stop_sequence as written, then
+        without leading zeros); a translation by record_id of any of them wins over one by field_value.
 
         A translation into ``lang`` itself that differs from ``text`` is
         reported and ignored, since the field's own value is the original.
@@ -120,8 +123,11 @@ class Translations:
         if table == "feed_info":
             by_record = self._by_record.get((table, field, None, None), {})
         elif record_id:
-            sid = record_sub_id if table == "stop_times" else None
-            by_record = self._by_record.get((table, field, record_id, sid), {})
+            sids = record_sub_id if isinstance(record_sub_id, tuple) else (record_sub_id,)
+            if table != "stop_times":
+                sids = (None,)
+            for sid in reversed(sids):  # the first candidate wins
+                by_record = {**by_record, **self._by_record.get((table, field, record_id, sid), {})}
         for entry in (*by_value.values(), *by_record.values()):
             entry.used = True
         found = {**by_value, **by_record}  # record_id wins
