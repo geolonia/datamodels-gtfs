@@ -16,6 +16,8 @@ from ..feed import Feed
 from .context import JST
 
 TIME = re.compile(r"\s*([0-9]{1,2}):([0-5][0-9]):([0-5][0-9])\s*")
+# A run further than this from the update's time is not the run the update is about.
+MAX_DISTANCE = 12 * 3600
 DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 
 
@@ -127,31 +129,45 @@ class Timetable:
                  if t is not None]
         return (min(times), max(times)) if times else None
 
+    def first_departure(self, trip_id: str) -> int | None:
+        """The scheduled departure from the trip's first stop (lowest stop_sequence): frequencies.txt runs
+        start there, and offsets count from it."""
+        stops = self.stops(trip_id)
+        if not stops:
+            return None
+        return stops[min(stops)].departure
+
     def service_day(self, trip_id: str, when: int, start_time: int | None = None) -> datetime.date | None:
         """The service day of the run of ``trip_id`` going on at POSIX time ``when``, or None.
 
         The candidates are the day of ``when`` in JST and the days before and after (a run after midnight
         belongs to the day before; one starting just before midnight, to the next). Of the days the trip's
         service runs on, the one whose run is nearest ``when`` wins; ``start_time`` (seconds) is the start of
-        a run of a trip in frequencies.txt.
+        a run of a trip in frequencies.txt. None when no run on those days is within 12 hours of ``when``.
         """
         service_id = self.service_id(trip_id)
         if service_id is None or not self.knows_service_days():
             return None
-        today = datetime.datetime.fromtimestamp(when, JST).date()
+        try:
+            today = datetime.datetime.fromtimestamp(when, JST).date()
+        except (OverflowError, OSError, ValueError):
+            return None
         days = [today + datetime.timedelta(days=d) for d in (0, -1, 1)]
         days = [day for day in days if self.runs(service_id, day)]
-        if len(days) <= 1:
-            return days[0] if days else None
+        if not days:
+            return None
         span = self.span(trip_id)
         if span is None:
             return days[0]
         first, last = span
         if start_time is not None:
-            first, last = start_time, start_time + last - first
+            origin = self.first_departure(trip_id)
+            origin = first if origin is None else origin
+            first, last = start_time + first - origin, start_time + last - origin
 
         def distance(day: datetime.date) -> int:
             begin, end = midnight(day) + first, midnight(day) + last
             return max(begin - when, 0, when - end)
 
-        return min(days, key=distance)  # ties: today first, as listed
+        best = min(days, key=distance)  # ties: today first, as listed
+        return best if distance(best) <= MAX_DISTANCE else None

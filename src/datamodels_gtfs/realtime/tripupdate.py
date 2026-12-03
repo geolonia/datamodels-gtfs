@@ -125,8 +125,10 @@ def _stop_time_updates(ctx: Context, tu, where: str, run, service_day: str) -> l
     own_stops = run.relationship in OWN_STOPS
     stops = None if run.relationship in ("NEW", "ADDED") else ctx.timetable.stops(run.trip_id)
     shift = 0  # for a trip in frequencies.txt: from the timetable's first departure to this run's start
-    if stops and run.start_time and run.trip_id in (ctx.static_ids("frequencies.txt", "trip_id") or set()):
-        shift = seconds(run.start_time) - ctx.timetable.span(run.trip_id)[0]
+    origin = ctx.timetable.first_departure(run.trip_id) if stops else None
+    if origin is not None and run.start_time and \
+            run.trip_id in (ctx.static_ids("frequencies.txt", "trip_id") or set()):
+        shift = seconds(run.start_time) - origin
     base = midnight(datetime.date.fromisoformat(service_day))
     missing: Counter[str] = Counter()  # field → events without it
     derived: Counter[str] = Counter()  # field → events where it was worked out
@@ -144,7 +146,7 @@ def _stop_time_updates(ctx: Context, tu, where: str, run, service_day: str) -> l
         scheduled = None
         if stops is not None:
             scheduled = stops.get(update.stop_sequence)
-            if scheduled is None:
+            if scheduled is None and not own_stops:
                 ctx.problem(f"{here}.stop_sequence", "ref-missing",
                             f"stop_sequence {update.stop_sequence} is not in stop_times.txt for trip {run.trip_id}",
                             f"stop_sequence {update.stop_sequence} は便 {run.trip_id} の stop_times.txt にありません")
@@ -161,6 +163,8 @@ def _stop_time_updates(ctx: Context, tu, where: str, run, service_day: str) -> l
             ctx.problem(f"{here}.stop_id", "required-missing",
                         f"stop_id is required for a {run.relationship} trip",
                         f"{run.relationship} の便では stop_id が必須です")
+        if own_stops and scheduled is not None and (not update.stop_id or scheduled.stop_id != update.stop_id):
+            scheduled = None  # a REPLACEMENT stop that is not the timetable's: no scheduled time to work from
         relationship = enum_name(update, "schedule_relationship") if update.HasField("schedule_relationship") \
             else "SCHEDULED"
         if update.HasField("schedule_relationship"):
@@ -183,7 +187,7 @@ def _stop_time_updates(ctx: Context, tu, where: str, run, service_day: str) -> l
                                 f"NO_DATA の停留所には {name} を置きません。書きません", level="warning")
                 continue
             if not present:
-                if relationship != "SKIPPED":
+                if relationship != "SKIPPED" and run.relationship not in NO_STOPS:
                     ctx.problem(f"{here}.{name}", "required-missing",
                                 f"{name} is required except for SKIPPED and NO_DATA stops (GTFS-JP)",
                                 f"SKIPPED と NO_DATA の停留所を除き、{name} は必須です（GTFS-JP）")

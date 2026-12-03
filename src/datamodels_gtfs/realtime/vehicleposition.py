@@ -44,6 +44,9 @@ OBSERVED = ("location", "bearing", "odometer", "speed", "currentStopSequence", "
             "congestionLevel", "occupancyStatus", "occupancyPercentage")
 
 def convert(ctx: Context, message) -> Iterator[dict]:
+    # Vehicles without vehicle.id may need the timetable for their service day: read it in one pass.
+    ctx.timetable.load({e.vehicle.trip.trip_id for e in message.entity if e.HasField("vehicle")
+                        and not e.vehicle.vehicle.id and e.vehicle.trip.trip_id and not e.vehicle.trip.start_date})
     seen: dict[str, str] = {}  # entity id → FeedEntity.id
     for feed_entity in message.entity:
         if not feed_entity.HasField("vehicle"):

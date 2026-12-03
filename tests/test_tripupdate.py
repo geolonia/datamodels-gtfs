@@ -261,3 +261,67 @@ def test_cli(tmp_path, capsys):
                  "--type", "TripUpdate", "-o", str(out)]) == 1
     assert len(out.read_text("utf-8").splitlines()) == 3
     assert "3 entities" in capsys.readouterr().err
+
+
+# From the self-review
+
+def test_odd_timetables_and_times(make_feed):
+    static = STATIC | {
+        "trips.txt": STATIC["trips.txt"] + "2,平日,F2\n",
+        "stop_times.txt": STATIC["stop_times.txt"].replace("F1,08:00:00,08:00:00,12_2,1",
+                                                           "F1,07:58:00,08:00:00,12_2,1")
+        + "F2,,,12_2,1\nF2,,,12_1,2\n",
+        "frequencies.txt": STATIC["frequencies.txt"] + "F2,08:00:00,10:00:00,600\n",
+    }
+
+    def far_future(tu):  # no start_date and a time no date can hold: no-key, not a crash
+        tu.trip.trip_id = "late"
+        tu.timestamp = 2**40
+        stop(tu, 2, {"delay": 0, "time": MIDNIGHT, "uncertainty": 0}, {"delay": 0, "time": MIDNIGHT, "uncertainty": 0})
+
+    def blank_times(tu):  # a frequencies.txt trip whose stop_times.txt has no times
+        tu.trip.trip_id = "F2"
+        tu.trip.start_date = "20260715"
+        tu.trip.start_time = "08:10:00"
+        stop(tu, 1, {"time": MIDNIGHT + 8 * 3600 + 600, "uncertainty": 0},
+             {"time": MIDNIGHT + 8 * 3600 + 600, "uncertainty": 0})
+
+    def first_stop(tu):  # offsets count from the first stop's departure (08:00), not its arrival (07:58)
+        tu.trip.trip_id = "F1"
+        tu.trip.start_date = "20260715"
+        tu.trip.start_time = "08:10:00"
+        stop(tu, 1, {"time": MIDNIGHT + 8 * 3600 + 600, "uncertainty": 0},
+             {"time": MIDNIGHT + 8 * 3600 + 600, "uncertainty": 0})
+
+    def replacement(tu):  # stop 5 is another stop than in the timetable: nothing to work delay out from
+        tu.trip.trip_id = "weekday_0805_2"
+        tu.trip.start_date = "20260715"
+        tu.trip.schedule_relationship = 5  # REPLACEMENT
+        stop(tu, 5, {"delay": 60, "uncertainty": 0}, {"delay": 60, "uncertainty": 0}, stop_id="12_1")
+
+    def canceled(tu):  # a bare stop of a CANCELED trip needs no arrival or departure
+        tu.trip.trip_id = "weekday_0805_2"
+        tu.trip.start_date = "20260716"
+        tu.trip.schedule_relationship = 3
+        stop(tu, 5)
+
+    def no_run_near(tu):  # Sunday 00:10: the weekday run of Saturday doesn't exist, Monday's is 23 hours away
+        tu.trip.trip_id = "late"
+        tu.timestamp = MIDNIGHT + 4 * 86400 + 600  # 2026-07-19 (Sunday) 00:10
+        stop(tu, 2, {"delay": 0, "time": MIDNIGHT, "uncertainty": 0}, {"delay": 0, "time": MIDNIGHT, "uncertainty": 0})
+
+    entities, problems = run(feed(("a", far_future), ("b", blank_times), ("c", first_stop), ("d", replacement),
+                                  ("e", canceled), ("f", no_run_near)), make_feed(static))
+    by_trip = {e["id"].split(":", 4)[4]: e for e in entities}
+    assert sorted(by_trip) == ["F1:2026-07-15:08:10:00", "F2:2026-07-15:08:10:00", "weekday_0805_2:2026-07-15",
+                               "weekday_0805_2:2026-07-16"]
+    first = by_trip["F1:2026-07-15:08:10:00"]["stopTimeUpdates"][0]
+    assert (first["arrival"]["delay"], first["departure"]["delay"]) == (120, 0)
+    assert "time" not in by_trip["weekday_0805_2:2026-07-15"]["stopTimeUpdates"][0]["arrival"]
+    assert found(problems) == [
+        ("no-key", "entity a: trip_update.trip.start_date", "error"),
+        ("required-missing", "entity b: trip_update.stop_time_update", "error"),
+        ("derived", "entity c: trip_update.stop_time_update", "warning"),
+        ("required-missing", "entity d: trip_update.stop_time_update", "error"),
+        ("no-key", "entity f: trip_update.trip.start_date", "error"),
+    ]

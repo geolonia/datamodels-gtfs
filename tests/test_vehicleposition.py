@@ -296,3 +296,15 @@ def test_types():
 def run_types(data, types):
     return list(convert(data, KEY, None, types, problems=Problems()))
 
+
+def test_service_day_of_a_time_out_of_range(make_feed):
+    def far_future(vp):
+        vp.trip.trip_id = "weekday_0805_2"
+        vp.position.latitude, vp.position.longitude = 35.0, 139.0
+        vp.current_stop_sequence = 1
+        vp.timestamp = 2**40
+
+    calendar = {"calendar.txt": "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,"
+                                "end_date\n平日,1,1,1,1,1,0,0,20260401,20270331\n"}
+    entities, problems = run(feed(("a", far_future)), make_feed(STATIC | calendar))
+    assert entities == [] and ("no-key", "entity a: vehicle.trip.start_date", "error") in found(problems)
