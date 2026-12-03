@@ -105,3 +105,19 @@ def test_distances(make_feed):
         ("out-of-range", 10, "shape_dist_traveled", "error"),
         ("out-of-range", 12, "shape_dist_traveled", "error"),
     ]
+
+
+# From the self-review
+
+def test_distance_values(make_feed):
+    path = make_feed({"shapes.txt": HEADER +
+                      "A,35.0,139.0,1,0.0\n" "A,35.0,139.1,2,100.0\n" "A,35.0,139.2,3,185.80\n"
+                      "B,35.0,139.0,1,0\n" "B,35.0,139.1,2,x\n"                                # 6: invalid only
+                      "C,35.0,139.0,1,-1\n" "C,35.0,139.1,2,10\n"})                            # 7: negative
+    entities, problems = run(path)
+    assert entities[0]["shapePtDistTraveled"] == {"json": [0, 100, 185.8]}
+    assert [e.get("shapePtDistTraveled") for e in entities[1:]] == [None, None]
+    assert found(problems) == [  # no distance-incomplete: the invalid values are reported on their rows
+        ("not-number", 6, "shape_dist_traveled", "error"),
+        ("out-of-range", 7, "shape_dist_traveled", "error"),
+    ]
