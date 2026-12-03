@@ -105,3 +105,19 @@ def test_three_scopes_and_translation_by_value(make_feed):
     assert entities[0]["label"] == {"languageMap": {"ja": "会社", "en": "Company"}}
     assert entities[0]["isProducer"] is True
     assert found(problems) == [("not-allowed", 2, "route_id", "error"), ("not-allowed", 2, "trip_id", "error")]
+
+
+def test_no_japanese_label(make_feed):
+    """An English feed without a ja translation: the schema requires label.ja, so it is reported (CodeRabbit)."""
+    feed_info = ("feed_publisher_name,feed_publisher_url,feed_lang\n千代田区,https://example.jp/,en\n")
+    path = make_feed({"feed_info.txt": feed_info, "attributions.txt": HEADER + "op,,,,Company,1,0,0,,,\n"})
+    (entity,), problems = run(path)
+    assert entity["label"] == {"languageMap": {"en": "Company"}}  # the original keeps its language tag
+    assert found(problems) == [("required-missing", 2, "organization_name", "error")]
+
+    translated = ("table_name,field_name,language,translation,record_id,record_sub_id,field_value\n"
+                  "attributions,organization_name,ja,会社,op,,\n")
+    path = make_feed({"feed_info.txt": feed_info, "attributions.txt": HEADER + "op,,,,Company,1,0,0,,,\n",
+                      "translations.txt": translated})
+    (entity,), problems = run(path)
+    assert entity["label"] == {"languageMap": {"en": "Company", "ja": "会社"}} and len(problems) == 0
