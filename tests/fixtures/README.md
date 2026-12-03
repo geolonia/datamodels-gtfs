@@ -20,7 +20,9 @@ Tokyo Metropolitan Government / Public Transportation Open Data Center).
 positions for the subway, tram and Nippori-Toneri Liner, saved unchanged on
 2026-12-02 at 07:39 JST from ODPT's public API
 (`https://api-public.odpt.org/api/v4/gtfs/realtime/toei_odpt_train_vehicle`).
-Its licence is to be confirmed against the ODPT dataset page before release.
+Licence: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from the dataset
+[都営地下鉄・都電・日暮里舎人ライナー GTFS-RT](https://ckan.odpt.org/dataset/r_train_gtfs_rt-odpt_train-toei).
+Credit: 東京都交通局・公共交通オープンデータ協議会.
 `realtime/vehicleposition-example.json` is a copy of the catalog's example
 (geolonia/datamodels, `models/transit/VehiclePosition/examples/example.json`, CC0).
 
