@@ -8,12 +8,21 @@ Small extracts of real GTFS-JP feeds, saved on 2026-12-02 from the
 | `toei-bus/` | [都営バス GTFS-JP](https://ckan.odpt.org/dataset/b_bus_gtfs_jp-toei) (`ToeiBus-GTFS.zip`) | 20261202_030911 |
 | `toei-train/` | [都営地下鉄・都電・日暮里舎人ライナー GTFS](https://ckan.odpt.org/dataset/train-toei) (`Toei-Train-GTFS.zip`) | 20261120 |
 
-Files are copied unchanged, except `translations.txt`, which keeps the header
-and only the rows the tests use.
+Rows are copied unchanged; some files keep the header and only the rows the
+tests use (`translations.txt`, and the fare rules of the bus feed's three routes
+and the first 30 of the train feed's).
 
 Licence: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 Credit: 東京都交通局 / 公共交通オープンデータセンター (Bureau of Transportation,
 Tokyo Metropolitan Government / Public Transportation Open Data Center).
+
+`realtime/toei-train-vehicle.pb` is one fetch of Toei's GTFS Realtime vehicle
+positions for the subway, tram and Nippori-Toneri Liner, saved unchanged on
+2026-12-02 at 07:39 JST from ODPT's public API
+(`https://api-public.odpt.org/api/v4/gtfs/realtime/toei_odpt_train_vehicle`).
+Its licence is to be confirmed against the ODPT dataset page before release.
+`realtime/vehicleposition-example.json` is a copy of the catalog's example
+(geolonia/datamodels, `models/transit/VehiclePosition/examples/example.json`, CC0).
 
 `../schemas/` holds copies of the catalog's published schemas
 (`https://datamodels.jp/schema/transit/<Type>/v1.json`), so the tests run

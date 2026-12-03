@@ -16,7 +16,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from datamodels_gtfs.static import TYPES  # noqa: E402
+from datamodels_gtfs.realtime import TYPES as REALTIME_TYPES  # noqa: E402
+from datamodels_gtfs.static import TYPES as STATIC_TYPES  # noqa: E402
 from datamodels_gtfs.validate import BASE_URL, REF_PATH, SCHEMA_PATH  # noqa: E402
 
 DEST = ROOT / "tests" / "schemas"
@@ -51,7 +52,7 @@ def main() -> int:
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args()
     stale = []
-    todo = [SCHEMA_PATH.format(type=t) for t in TYPES]
+    todo = [SCHEMA_PATH.format(type=t) for t in (*STATIC_TYPES, *REALTIME_TYPES)]
     done: set[str] = set()
     while todo:
         name = todo.pop(0)

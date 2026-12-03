@@ -21,7 +21,9 @@ classifiers = [
   "Topic :: Scientific/Engineering :: GIS",
 ]
 # Runtime: standard library only for now; protobuf comes with the realtime part (#1).
-dependencies = []
+dependencies = [
+    "protobuf>=4.21",
+]
 
 [project.optional-dependencies]
 validate = ["jsonschema[format-nongpl]>=4.18"]
