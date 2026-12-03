@@ -201,3 +201,46 @@ def test_cli(tmp_path, capsys):
     bad.write_bytes(b"\xff\xff")
     assert main(["realtime", str(bad), "--feed-key", "k", "-o", str(tmp_path / "x.jsonl")]) == 2
     assert not (tmp_path / "x.jsonl").exists()
+
+
+# From the self-review
+
+def test_values_that_cannot_be_written(make_feed):
+    def infinite(vp):
+        example(vp)
+        vp.position.speed = float("inf")
+        vp.position.odometer = float("nan")
+
+    def far_future(vp):
+        example(vp)
+        vp.vehicle.id = "v2"
+        vp.timestamp = 2**63
+
+    def zero_time(vp):
+        example(vp)
+        vp.vehicle.id = "v3"
+        vp.timestamp = 0
+
+    def empty_ids(vp):
+        example(vp)
+        vp.ClearField("vehicle")
+        vp.trip.trip_id = ""
+        vp.trip.route_id = ""
+        vp.stop_id = ""
+
+    entities, problems = run(feed(("a", infinite), ("b", far_future), ("c", zero_time), ("d", empty_ids)),
+                             make_feed(STATIC))
+    for line in entities:
+        json.loads(json.dumps(line, allow_nan=False))  # every value is valid JSON
+    assert "speed" not in entities[0] and "odometer" not in entities[0]
+    assert "timestamp" not in entities[1]
+    assert entities[2]["timestamp"] == "1970-01-01T09:00:00+09:00"
+    assert len(entities) == 3  # empty trip_id: no key; empty route_id and stop_id are unset
+    assert found(problems) == [
+        ("out-of-range", "entity a: vehicle.position.odometer", "error"),
+        ("out-of-range", "entity a: vehicle.position.speed", "error"),
+        ("out-of-range", "entity b: vehicle.timestamp", "error"),
+        ("out-of-range", "entity c: vehicle.timestamp", "warning"),
+        ("required-missing", "entity d: vehicle.trip.trip_id", "warning"),
+        ("no-key", "entity d: vehicle.vehicle.id", "error"),
+    ]

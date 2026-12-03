@@ -27,7 +27,7 @@ def feed_message_class():
     files = descriptor_pb2.FileDescriptorSet.FromString(data)
     pool = descriptor_pool.DescriptorPool()  # a pool of its own: no clash with other gtfs-realtime bindings
     for file in files.file:
-        pool.Add(file)
+        pool.AddSerializedFile(file.SerializeToString())  # stable from protobuf 4.21 to 7
     descriptor = pool.FindMessageTypeByName("transit_realtime.FeedMessage")
     if hasattr(message_factory, "GetMessageClass"):
         return message_factory.GetMessageClass(descriptor)

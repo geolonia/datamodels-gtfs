@@ -9,6 +9,7 @@ and skipped for now.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterator
 
 from ..ngsi import ordered
@@ -77,24 +78,24 @@ def _entity(ctx: Context, vp, where: str, frequency_trips: set[str]) -> dict | N
     trip_id = start_date = start_time = None
     if vp.HasField("trip"):
         trip = vp.trip
-        if trip.HasField("trip_id"):
+        if trip.trip_id:
             trip_id = trip.trip_id
             entity["trip"] = ctx.ref(f"{where}: vehicle.trip.trip_id", trip_id, "Trip", "trips.txt", "trip_id")
-        else:
+        else:  # unset or empty
             # GTFS-JP: a TripDescriptor has a trip_id; an extra trip without one leaves the trip out [JP].
             ctx.problem(f"{where}: vehicle.trip.trip_id", "required-missing",
                         "the trip has no trip_id; GTFS-JP requires it in a TripDescriptor (leave the trip out "
                         "for an extra trip whose trip_id is not known)",
                         "trip に trip_id がありません。GTFS-JP では TripDescriptor に trip_id が必須です"
                         "（trip_id の分からない臨時便では trip を省きます）", level="warning")
-        if trip.HasField("route_id"):
+        if trip.route_id:
             entity["route"] = ctx.ref(f"{where}: vehicle.trip.route_id", trip.route_id, "Route", "routes.txt",
                                       "route_id")
-        if trip.HasField("start_date"):
+        if trip.start_date:
             start_date = ctx.date(f"{where}: vehicle.trip.start_date", trip.start_date)
             if start_date is not None:
                 entity["tripStartDate"] = start_date
-        if trip.HasField("start_time"):
+        if trip.start_time:
             start_time = ctx.time(f"{where}: vehicle.trip.start_time", trip.start_time)
             if start_time is not None:
                 entity["tripStartTime"] = start_time
@@ -131,7 +132,7 @@ def _entity(ctx: Context, vp, where: str, frequency_trips: set[str]) -> dict | N
         ctx.problem(f"{where}: vehicle.current_stop_sequence", "required-missing",
                     "current_stop_sequence is required when the trip is known (GTFS-JP)",
                     "便が分かるときは current_stop_sequence が必須です（GTFS-JP）")
-    if vp.HasField("stop_id"):
+    if vp.stop_id:
         entity["stop"] = ctx.ref(f"{where}: vehicle.stop_id", vp.stop_id, "Stop", "stops.txt", "stop_id")
     for attr, field in (("currentStatus", "current_status"), ("congestionLevel", "congestion_level"),
                         ("occupancyStatus", "occupancy_status")):
@@ -140,7 +141,17 @@ def _entity(ctx: Context, vp, where: str, frequency_trips: set[str]) -> dict | N
     if vp.HasField("occupancy_percentage"):
         entity["occupancyPercentage"] = vp.occupancy_percentage
     if vp.HasField("timestamp"):
-        entity["timestamp"] = iso_time(vp.timestamp)
+        timestamp = iso_time(vp.timestamp)
+        if timestamp is None:
+            ctx.problem(f"{where}: vehicle.timestamp", "out-of-range",
+                        f"timestamp {vp.timestamp} is not a time that can be written; it is left out",
+                        f"timestamp {vp.timestamp} は日時として書けない値です。書きません")
+        else:
+            entity["timestamp"] = timestamp
+            if vp.timestamp == 0:
+                ctx.problem(f"{where}: vehicle.timestamp", "out-of-range",
+                            "timestamp is 0 (1970-01-01), which usually means it was not set",
+                            "timestamp が 0（1970-01-01）です。設定されていないことが多い値です", level="warning")
     else:
         ctx.problem(f"{where}: vehicle.timestamp", "required-missing",
                     "timestamp is required: when the position was measured (GTFS-JP)",
@@ -185,7 +196,7 @@ def _position(ctx: Context, entity: dict, position, where: str) -> None:
         if not position.HasField(field):
             continue
         value = convert(getattr(position, field))
-        if low <= value <= high:
+        if math.isfinite(value) and low <= value <= high:
             entity[attr] = int(value) if value.is_integer() else value
         else:
             ctx.problem(f"{where}: vehicle.position.{field}", "out-of-range",

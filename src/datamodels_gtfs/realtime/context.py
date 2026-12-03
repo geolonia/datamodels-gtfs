@@ -17,9 +17,12 @@ DATE = re.compile(r"[0-9]{8}")
 TIME = re.compile(r"[0-9]{1,2}:[0-5][0-9]:[0-5][0-9]")
 
 
-def iso_time(posix: int) -> str:
-    """POSIX seconds as an ISO 8601 date-time with +09:00."""
-    return datetime.datetime.fromtimestamp(posix, JST).isoformat()
+def iso_time(posix: int) -> str | None:
+    """POSIX seconds as an ISO 8601 date-time with +09:00; None for a value no date-time can hold."""
+    try:
+        return datetime.datetime.fromtimestamp(posix, JST).isoformat()
+    except (OverflowError, OSError, ValueError):
+        return None
 
 
 def float32(value: float) -> float:
