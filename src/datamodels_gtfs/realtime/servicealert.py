@@ -14,7 +14,7 @@ from ..lang import normalize as normalize_lang
 from ..ngsi import language_property, ordered
 from ..static.context import FORMATS
 from .context import Context, iso_time
-from .descriptors import enum_name
+from .descriptors import deleted, enum_name
 
 TYPE = "ServiceAlert"
 
@@ -52,6 +52,8 @@ def convert(ctx: Context, message) -> Iterator[dict]:
         if not feed_entity.HasField("alert"):
             continue
         where = f"entity {feed_entity.id}"
+        if deleted(ctx, feed_entity, where):
+            continue
         if not feed_entity.id:
             ctx.problem("entity", "no-key", "an alert has no FeedEntity.id, which its id needs; it is skipped",
                         "お知らせに id を作る FeedEntity.id が無いため、使いません")
@@ -80,8 +82,9 @@ def _entity(ctx: Context, alert, alert_id: str, where: str) -> dict:
                     "informed_entity は必須です。お知らせの対象です（GTFS-JP）")
     for attr, field, allowed in (("cause", "cause", CAUSES), ("effect", "effect", EFFECTS)):
         if not alert.HasField(field):
-            ctx.problem(f"{where}: alert.{field}", "required-missing", f"{field} is required (GTFS-JP)",
-                        f"{field} は必須です（GTFS-JP）")
+            ctx.problem(f"{where}: alert.{field}", "required-missing",
+                        f"{field} is required (GTFS-JP); it is missing, or has a value this proto does not know",
+                        f"{field} は必須です（GTFS-JP）。無いか、この proto に無い値です")
             continue
         name = enum_name(alert, field)
         if name in allowed:
@@ -140,6 +143,12 @@ def _selector(ctx: Context, selector, where: str) -> dict | None:
             route_id = route_id or trip.route_id
             if direction is None and trip.HasField("direction_id"):
                 direction = trip.direction_id
+            if trip.start_date or trip.start_time:
+                ctx.problem(f"{where}.trip", "not-allowed",
+                            "start_date and start_time without trip_id cannot be written (the catalog ties them to "
+                            "a trip); they are left out, so the alert reads as one for the whole route",
+                            "trip_id の無い start_date と start_time は書けません（カタログでは便に結び付きます）。"
+                            "書かないため、路線全体へのお知らせになります", level="warning")
     if route_id:
         out["route"] = ctx.ref(f"{where}.route_id", route_id, "Route", "routes.txt", "route_id")
     if selector.HasField("route_type"):
@@ -153,7 +162,8 @@ def _selector(ctx: Context, selector, where: str) -> dict | None:
     if direction is not None:
         if "route" not in out:
             ctx.problem(f"{where}.direction_id", "required-missing", "direction_id needs route_id; it is left out",
-                        "direction_id には route_id が必要です。書きません")
+                        "direction_id には route_id が必要です。書きません",
+                        level="warning" if "trip" in out else "error")  # a trip implies its route
         elif direction in (0, 1):
             out["directionId"] = direction
         else:
@@ -175,7 +185,7 @@ def _translated(ctx: Context, translated, where: str, url: bool) -> dict[str, st
     out: dict[str, str] = {}
     for i, translation in enumerate(translated.translation):
         here = f"{where}.translation[{i}]"
-        if not translation.text:
+        if not translation.text.strip():
             continue
         lang = "@none"
         if translation.language:

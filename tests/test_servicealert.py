@@ -146,7 +146,7 @@ def test_problems(make_feed, schemas):
         ("required-missing", "entity b: alert.informed_entity[1]", "error"),
         ("ref-missing", "entity b: alert.informed_entity[2].trip.trip_id", "error"),
         ("not-allowed", "entity b: alert.informed_entity[2].route_type", "error"),
-        ("required-missing", "entity b: alert.informed_entity[2].direction_id", "error"),
+        ("required-missing", "entity b: alert.informed_entity[2].direction_id", "warning"),  # with a trip
         ("bad-format", "entity b: alert.url.translation[0].text", "error"),
         ("bad-format", "entity b: alert.tts_header_text.translation[2].language", "error"),
         ("required-missing", "entity b: alert.tts_header_text", "warning"),
@@ -163,3 +163,31 @@ def test_cli(tmp_path, capsys):
     assert main(["realtime", str(pb), "--feed-key", TOEI, "--type", "ServiceAlert", "-o", str(out)]) == 0
     assert len(out.read_text("utf-8").splitlines()) == 1
     assert "1 entities, 0 errors, 0 warnings" in capsys.readouterr().err
+
+
+# From the self-review
+
+def test_selectors_and_deleted_entities(make_feed):
+    def odd(alert):
+        example(alert)
+        day = alert.informed_entity.add()
+        day.route_id = "2"
+        day.trip.start_date = "20260715"  # without trip_id: cannot be written
+        trip = alert.informed_entity.add()
+        trip.trip.trip_id = "weekday_0805_2"
+        trip.direction_id = 0  # the trip implies the route: a warning, not an error
+        text(alert.tts_description_text, ja="   ")  # only spaces: no text
+
+    message = feed_message_class()()
+    message.ParseFromString(feed(("a", odd), ("b", example)))
+    message.entity[1].is_deleted = True
+    entities, problems = run(message.SerializeToString(), make_feed(STATIC))
+    assert len(entities) == 1
+    assert entities[0]["informedEntities"][1:] == [{"route": f"urn:ngsi-ld:Route:{KEY}:2"},
+                                                   {"trip": f"urn:ngsi-ld:Trip:{KEY}:weekday_0805_2"}]
+    assert "ttsDescriptionText" not in entities[0]
+    assert found(problems) == [
+        ("not-allowed", "entity a: alert.informed_entity[1].trip", "warning"),
+        ("required-missing", "entity a: alert.informed_entity[2].direction_id", "warning"),
+        ("not-allowed", "entity b: is_deleted", "warning"),
+    ]
