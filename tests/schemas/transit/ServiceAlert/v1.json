@@ -1,0 +1,291 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://datamodels.jp/schema/transit/ServiceAlert/v1.1.0.json",
+  "title": "ServiceAlert",
+  "description": "One notice about a disruption of public transport from a GTFS-JP feed, from a GTFS Realtime Alert (GTFS-JP version 4.0, Part 2): what it is about, when it applies, its cause and effect and its text per language, updated in place every time the feed is fetched",
+  "x-version": "1.1.0",
+  "x-license-url": "https://datamodels.jp/LICENSE-CONTENT",
+  "x-model-tags": "transit, GTFS, GTFS-JP, GTFS Realtime, service alert, disruption, Japan",
+  "x-derived-from": "https://www.mlit.go.jp/commmmons/document/007/",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uri",
+      "description": "Entity id (URN)"
+    },
+    "type": {
+      "type": "string",
+      "const": "ServiceAlert",
+      "description": "Entity type"
+    },
+    "@context": {
+      "description": "JSON-LD context of the entity, optional: a context URL or a list of context URLs",
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uri"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "minItems": 1
+        }
+      ]
+    },
+    "activePeriods": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Start of the period (start)",
+            "x-iri": "https://datamodels.jp/ns/transit/start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "description": "End of the period (end)",
+            "x-iri": "https://datamodels.jp/ns/transit/end"
+          }
+        }
+      },
+      "description": "When the alert is shown (active_period): a list of periods, each with start, end or both, POSIX times written as ISO 8601 date-times; required when the period is limited, shown at all times without it; in each period start is before end, and end is not included",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/activePeriods"
+    },
+    "informedEntities": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "agency": {
+            "type": "string",
+            "format": "uri",
+            "description": "An Agency id (agency_id)",
+            "x-iri": "https://datamodels.jp/ns/transit/agency"
+          },
+          "route": {
+            "type": "string",
+            "format": "uri",
+            "description": "A Route id (route_id)",
+            "x-iri": "https://datamodels.jp/ns/transit/route"
+          },
+          "routeType": {
+            "type": "integer",
+            "enum": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              11,
+              12
+            ],
+            "description": "A route type (route_type), as in Route",
+            "x-iri": "https://datamodels.jp/ns/transit/routeType"
+          },
+          "directionId": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ],
+            "description": "A direction of the route (direction_id, experimental in GTFS Realtime); needs route",
+            "x-iri": "https://datamodels.jp/ns/transit/directionId"
+          },
+          "trip": {
+            "type": "string",
+            "format": "uri",
+            "description": "A Trip id (trip.trip_id)",
+            "x-iri": "https://datamodels.jp/ns/transit/trip"
+          },
+          "tripStartDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Service day of the trip run (trip.start_date)",
+            "x-iri": "https://datamodels.jp/ns/transit/tripStartDate"
+          },
+          "tripStartTime": {
+            "type": "string",
+            "pattern": "^([0-9]{1,2}):[0-5][0-9]:[0-5][0-9]$",
+            "description": "Start time of the trip run (trip.start_time)",
+            "x-iri": "https://datamodels.jp/ns/transit/tripStartTime"
+          },
+          "stop": {
+            "type": "string",
+            "format": "uri",
+            "description": "A Stop id (stop_id)",
+            "x-iri": "https://datamodels.jp/ns/transit/stop"
+          }
+        },
+        "dependentRequired": {
+          "directionId": [
+            "route"
+          ],
+          "tripStartDate": [
+            "trip"
+          ],
+          "tripStartTime": [
+            "trip"
+          ]
+        }
+      },
+      "description": "What the alert is about (informed_entity): a list of selectors, each naming at least one of agency, route, routeType, directionId, trip (with tripStartDate and tripStartTime) and stop; the fields of one selector apply together (a route at a stop, for example). directionId is experimental in GTFS Realtime and goes with route",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/informedEntities"
+    },
+    "cause": {
+      "type": "string",
+      "enum": [
+        "UNKNOWN_CAUSE",
+        "OTHER_CAUSE",
+        "TECHNICAL_PROBLEM",
+        "STRIKE",
+        "DEMONSTRATION",
+        "ACCIDENT",
+        "HOLIDAY",
+        "WEATHER",
+        "MAINTENANCE",
+        "CONSTRUCTION",
+        "POLICE_ACTIVITY",
+        "MEDICAL_EMERGENCY",
+        "SPECIAL_EVENT"
+      ],
+      "description": "Cause of the disruption (cause); required by GTFS-JP",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/cause"
+    },
+    "effect": {
+      "type": "string",
+      "enum": [
+        "NO_SERVICE",
+        "REDUCED_SERVICE",
+        "SIGNIFICANT_DELAYS",
+        "DETOUR",
+        "ADDITIONAL_SERVICE",
+        "MODIFIED_SERVICE",
+        "OTHER_EFFECT",
+        "UNKNOWN_EFFECT",
+        "STOP_MOVED",
+        "NO_EFFECT",
+        "ACCESSIBILITY_ISSUE"
+      ],
+      "description": "Effect on service (effect); required by GTFS-JP. NO_SERVICE makes route planners such as Google hide the affected trips, so a cancellation that is not certain yet is REDUCED_SERVICE",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/effect"
+    },
+    "alertUrl": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^(@none|[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*)$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "format": "uri"
+      },
+      "description": "Page with more about the alert (url), per language",
+      "x-ngsi": {
+        "type": "LanguageProperty"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/alertUrl"
+    },
+    "headerText": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^(@none|[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*)$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Short summary of the alert (header_text), per language; required",
+      "x-ngsi": {
+        "type": "LanguageProperty"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/headerText"
+    },
+    "descriptionText": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^(@none|[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*)$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Full text of the alert (description_text), per language; required",
+      "x-ngsi": {
+        "type": "LanguageProperty"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/descriptionText"
+    },
+    "ttsHeaderText": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^(@none|[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*)$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Summary written for text-to-speech (tts_header_text), per language",
+      "x-ngsi": {
+        "type": "LanguageProperty"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/ttsHeaderText"
+    },
+    "ttsDescriptionText": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^(@none|[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*)$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Full text written for text-to-speech (tts_description_text), per language",
+      "x-ngsi": {
+        "type": "LanguageProperty"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/ttsDescriptionText"
+    }
+  },
+  "required": [
+    "id",
+    "type",
+    "informedEntities",
+    "cause",
+    "effect",
+    "headerText",
+    "descriptionText"
+  ],
+  "additionalProperties": false
+}

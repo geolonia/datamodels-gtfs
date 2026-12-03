@@ -29,6 +29,9 @@ credit: the header and three of its TripUpdates (entities 100561H0, 60030500 and
 but written into a new message. `realtime/toei-train-static/`
 has the rows of `Toei-Train-GTFS.zip` (`feed_version` 20261120) for those three trips: their trips,
 stop times, calendar, routes and stops, copied unchanged.
+`realtime/toei-train-alert.pb` is the fetch of `toei_odpt_train_alert` at 08:40 JST the same day,
+saved unchanged, from the same dataset and under the same licence and credit: one alert about the
+Asakusa Line. `realtime/servicealert-example.json` is a copy of the catalog's ServiceAlert example (CC0).
 `realtime/tripupdate-example.json` is a copy of the catalog's TripUpdate example (CC0), and
 `realtime/vehicleposition-example.json` is a copy of the catalog's example
 (geolonia/datamodels, `models/transit/VehiclePosition/examples/example.json`, CC0).

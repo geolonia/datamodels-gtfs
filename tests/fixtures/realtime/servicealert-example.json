@@ -1,0 +1,27 @@
+{
+  "id": "urn:ngsi-ld:ServiceAlert:8000020131016-kazaguruma:alert-20260715-01",
+  "type": "ServiceAlert",
+  "activePeriods": [
+    { "start": "2026-07-15T09:00:00+09:00", "end": "2026-07-17T17:00:00+09:00" }
+  ],
+  "informedEntities": [
+    {
+      "route": "urn:ngsi-ld:Route:8000020131016-kazaguruma:2",
+      "stop": "urn:ngsi-ld:Stop:8000020131016-kazaguruma:12_1"
+    }
+  ],
+  "cause": "CONSTRUCTION",
+  "effect": "STOP_MOVED",
+  "headerText": {
+    "languageMap": {
+      "ja": "千代田保健所停留所の移設",
+      "en": "Chiyoda Hokenjo stop moved"
+    }
+  },
+  "descriptionText": {
+    "languageMap": {
+      "ja": "道路工事のため、7 月 15 日から 17 日まで、富士見・神保町ルートの千代田保健所停留所を約 30 m 先に移します。",
+      "en": "Because of road works, the Chiyoda Hokenjo stop of the Fujimi-Jimbocho Route moves about 30 m along the road from 15 to 17 July."
+    }
+  }
+}

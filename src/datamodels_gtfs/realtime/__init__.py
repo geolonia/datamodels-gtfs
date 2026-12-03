@@ -7,12 +7,12 @@ from collections.abc import Iterable, Iterator
 from ..feed import Feed
 from ..ngsi import normalize
 from ..problems import Problem, Problems
-from . import tripupdate, vehicleposition
+from . import servicealert, tripupdate, vehicleposition
 from .context import Context
 from .proto import ProtobufMissing, parse
 
-# Converters in the order their entities are written. ServiceAlert follows (#1).
-CONVERTERS = {m.TYPE: m for m in (tripupdate, vehicleposition)}
+# Converters in the order their entities are written.
+CONVERTERS = {m.TYPE: m for m in (tripupdate, vehicleposition, servicealert)}
 TYPES = tuple(CONVERTERS)
 
 

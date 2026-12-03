@@ -1,13 +1,13 @@
 # datamodels-gtfs
 
 Convert GTFS-JP feeds into the entities of the [datamodels.jp](https://datamodels.jp) `transit`
-subject (NGSI-LD, key-values or normalized), and GTFS Realtime feeds into TripUpdate and
-VehiclePosition entities. Planned next: ServiceAlert, and checks of GTFS Realtime feeds against the
+subject (NGSI-LD, key-values or normalized), and GTFS Realtime feeds into TripUpdate,
+VehiclePosition and ServiceAlert entities. Planned next: checks of GTFS Realtime feeds against the
 GTFS-JP v4.0 Part 2 rules that a JSON Schema cannot check (not implemented yet).
 
 GTFS-JP のフィードを [datamodels.jp](https://datamodels.jp) の `transit` 分野のエンティティ
-（NGSI-LD、キー・バリュー形式と正規化形式）に、GTFS Realtime のフィードを TripUpdate と
-VehiclePosition のエンティティに変換するツールです。ServiceAlert と、JSON Schema では確かめられない
+（NGSI-LD、キー・バリュー形式と正規化形式）に、GTFS Realtime のフィードを TripUpdate、
+VehiclePosition、ServiceAlert のエンティティに変換するツールです。JSON Schema では確かめられない
 GTFS-JP 第4.0版 第2部の規則による GTFS Realtime フィードの検査は、これから作ります（まだありません）。
 
 > **Status: early development.** Converted so far: `feed_info.txt` → FeedInfo, `agency.txt` → Agency,
@@ -89,19 +89,21 @@ datamodels-gtfs validate entities.jsonl
   cannot run (no such feed, a bad `--feed-key`, a file that cannot be read); then nothing is written.
 - `realtime FEED.pb` reads one GTFS Realtime feed (a fetch saved to a file) and writes a TripUpdate
   per run of a trip (`urn:ngsi-ld:TripUpdate:<feedKey>:<trip_id>:<service day>`, and `:<start time>`
-  for a trip in frequencies.txt) and a VehiclePosition per vehicle
+  for a trip in frequencies.txt), a VehiclePosition per vehicle
   (`urn:ngsi-ld:VehiclePosition:<feedKey>:<vehicle.id>`; without `vehicle.id`, the TripUpdate key
-  `<trip_id>:<service day>`, with the start time for a trip in frequencies.txt), following the catalog and the decisions of
-  geolonia/datamodels#375: times as ISO 8601 with `+09:00`, enumerations by name, and in
-  `--normalized` form `observedAt` on the measured values. `--static` names the GTFS-JP feed it
-  belongs to: trips, routes and stops are checked against it, the service day of a trip (or vehicle)
-  without `start_date` comes from its calendar and timetable, and when a stop gives only `time` or only
-  `delay` (GTFS-JP requires both), the other is worked out from the scheduled time in stop_times.txt
-  (`scheduled_time` for NEW and REPLACEMENT trips), with a warning. Where there is no scheduled time
-  for that stop, nothing is worked out and the missing value is an error.
+  `<trip_id>:<service day>`, with the start time for a trip in frequencies.txt) and a ServiceAlert
+  per alert (`urn:ngsi-ld:ServiceAlert:<feedKey>:<FeedEntity.id>`), following the catalog and the
+  decisions of geolonia/datamodels#375: times as ISO 8601 with `+09:00`, enumerations by name, and in
+  `--normalized` form `observedAt` on the measured values; alert texts are values per language.
+  `--static` names the GTFS-JP feed it belongs to: trips, routes and stops are checked against it,
+  the service day of a trip (or vehicle) without `start_date` comes from its calendar and timetable,
+  and when a stop gives only `time` or only `delay` (GTFS-JP requires both), the other is worked out
+  from the scheduled time in stop_times.txt (`scheduled_time` for NEW and REPLACEMENT trips), with a
+  warning. Where there is no scheduled time for that stop, nothing is worked out and the missing
+  value is an error.
   A run is told apart by its start time only for a trip in frequencies.txt, which needs `--static`:
   without it, a vehicle or trip update with a `start_time` but no `vehicle.id` (for a VehiclePosition)
-  is reported and skipped. Problems name the feed entity and the field. ServiceAlert comes next (#1).
+  is reported and skipped. Problems name the feed entity and the field.
 - `validate` checks each entity against `https://datamodels.jp/schema/transit/<Type>/v1.json`:
   exit 1 when an entity does not match, 2 when the input or a schema cannot be read.
 
@@ -141,14 +143,16 @@ datamodels-gtfs validate entities.jsonl
   TripUpdate（`urn:ngsi-ld:TripUpdate:<feedKey>:<trip_id>:<運行日>`、frequencies.txt の便は
   `:<始発時刻>` を続けます）を、車両ごとに VehiclePosition（`urn:ngsi-ld:VehiclePosition:<feedKey>:<vehicle.id>`。
   `vehicle.id` が無いときは TripUpdate と同じ `<trip_id>:<運行日>` で、frequencies.txt の便は始発時刻を続けます）
-  を書きます。カタログと geolonia/datamodels#375 の決定に従い、時刻は `+09:00` 付きの ISO 8601、列挙値は
-  名前で書き、`--normalized` では測った値に `observedAt` を付けます。`--static` で対応する GTFS-JP フィードを
-  指定すると、便、路線、停留所を照らし合わせ、`start_date` の無い便（や車両）の運行日をカレンダーと時刻表から
-  決め、停留所に `time` か `delay` の片方しか無いとき（GTFS-JP では両方必須）は、stop_times.txt の予定時刻
-  （NEW と REPLACEMENT の便では `scheduled_time`）からもう片方を求めて警告を出します。その停留所の予定時刻が
-  無いときは求めず、足りない値をエラーにします。始発時刻で運行を分けるのは frequencies.txt の便だけで、それには `--static` が必要なため、
+  を、お知らせごとに ServiceAlert（`urn:ngsi-ld:ServiceAlert:<feedKey>:<FeedEntity.id>`）を書きます。
+  カタログと geolonia/datamodels#375 の決定に従い、時刻は `+09:00` 付きの ISO 8601、列挙値は名前で書き、
+  `--normalized` では測った値に `observedAt` を付けます。お知らせの文は言語ごとの値にします。`--static` で
+  対応する GTFS-JP フィードを指定すると、便、路線、停留所を照らし合わせ、`start_date` の無い便（や車両）の
+  運行日をカレンダーと時刻表から決め、停留所に `time` か `delay` の片方しか無いとき（GTFS-JP では両方必須）は、
+  stop_times.txt の予定時刻（NEW と REPLACEMENT の便では `scheduled_time`）からもう片方を求めて警告を出します。
+  その停留所の予定時刻が無いときは求めず、足りない値をエラーにします。始発時刻で運行を分けるのは
+  frequencies.txt の便だけで、それには `--static` が必要なため、
   `--static` が無いときに `start_time` のある運行（VehiclePosition では `vehicle.id` の無い車両）は、
-  報告して使いません。問題はフィードのエンティティと項目で示します。ServiceAlert は次に対応します（#1）。
+  報告して使いません。問題はフィードのエンティティと項目で示します。
 - `validate` は、各エンティティを `https://datamodels.jp/schema/transit/<型>/v1.json` で検証します。
   合わないエンティティがあれば 1、入力やスキーマを読めなければ 2 で終わります。
 
