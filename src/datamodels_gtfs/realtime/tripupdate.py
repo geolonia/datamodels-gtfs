@@ -145,7 +145,8 @@ def _stop_time_updates(ctx: Context, tu, where: str, run, service_day: str) -> l
     stops = None if own_stops or run.relationship == "ADDED" else ctx.timetable.stops(run.trip_id)
     timed = stops is not None  # whether stop_times.txt gives this run's scheduled times
     shift = 0  # for a trip in frequencies.txt: from the timetable's first departure to this run's start
-    if stops and run.start_time and run.trip_id in (ctx.static_ids("frequencies.txt", "trip_id", optional=True) or set()):
+    frequency_trips = ctx.static_ids("frequencies.txt", "trip_id", optional=True) or set()
+    if stops and run.start_time and run.trip_id in frequency_trips:
         origin = ctx.timetable.first_departure(run.trip_id)
         if origin is None:
             timed = False  # the run's start is not known in the timetable: its times are a template only
