@@ -1,0 +1,531 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://datamodels.jp/schema/transit/TripUpdate/v1.1.0.json",
+  "title": "TripUpdate",
+  "description": "How one run of a trip of a GTFS-JP feed differs from the timetable, from a GTFS Realtime TripUpdate (GTFS-JP version 4.0, Part 2): its delay and the predicted or actual arrival and departure at each stop, updated in place every time the feed is fetched",
+  "x-version": "1.1.0",
+  "x-license-url": "https://datamodels.jp/LICENSE-CONTENT",
+  "x-model-tags": "transit, GTFS, GTFS-JP, GTFS Realtime, trip update, delay, prediction, Japan",
+  "x-derived-from": "https://www.mlit.go.jp/commmmons/document/007/",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uri",
+      "description": "Entity id (URN)"
+    },
+    "type": {
+      "type": "string",
+      "const": "TripUpdate",
+      "description": "Entity type"
+    },
+    "@context": {
+      "description": "JSON-LD context of the entity, optional: a context URL or a list of context URLs",
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uri"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "minItems": 1
+        }
+      ]
+    },
+    "trip": {
+      "type": "string",
+      "format": "uri",
+      "description": "The trip (trip.trip_id); required by GTFS-JP",
+      "x-ngsi": {
+        "type": "Relationship",
+        "target": "https://datamodels.jp/ns/transit/Trip"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/trip"
+    },
+    "route": {
+      "type": "string",
+      "format": "uri",
+      "description": "The route of the trip (trip.route_id); required for NEW trips",
+      "x-ngsi": {
+        "type": "Relationship",
+        "target": "https://datamodels.jp/ns/transit/Route"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/route"
+    },
+    "tripStartDate": {
+      "type": "string",
+      "format": "date",
+      "description": "Service day of this run of the trip (trip.start_date), the GTFS YYYYMMDD written as YYYY-MM-DD",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/tripStartDate"
+    },
+    "tripStartTime": {
+      "type": "string",
+      "pattern": "^([0-9]{1,2}):[0-5][0-9]:[0-5][0-9]$",
+      "description": "Start time of this run of the trip (trip.start_time, HH:MM:SS, 24:00:00 or later allowed); used for trips defined in frequencies.txt",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/tripStartTime"
+    },
+    "scheduleRelationship": {
+      "type": "string",
+      "enum": [
+        "SCHEDULED",
+        "ADDED",
+        "UNSCHEDULED",
+        "CANCELED",
+        "REPLACEMENT",
+        "DELETED",
+        "NEW"
+      ],
+      "description": "How the run relates to the timetable (trip.schedule_relationship): SCHEDULED as in the timetable, ADDED an extra trip (deprecated), UNSCHEDULED running without a schedule, CANCELED, REPLACEMENT, DELETED, NEW a trip not in the timetable; DUPLICATED is not accepted yet, since the copy's own trip_id and times are in the experimental TripProperties",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/scheduleRelationship"
+    },
+    "vehicleId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Internal id of the vehicle (vehicle.id), unique and stable for the vehicle and the same in VehiclePosition and TripUpdate; not shown to riders",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/vehicleId"
+    },
+    "vehicleLabel": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Label shown to riders so they can find the right vehicle (vehicle.label)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/vehicleLabel"
+    },
+    "licensePlate": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Licence plate of the vehicle (vehicle.license_plate)",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/licensePlate"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the data was measured (timestamp): in VehiclePosition the vehicle's position (required), in TripUpdate the trip's progress the predictions are based on (required when predicting); not when the feed was made. The POSIX time written as an ISO 8601 date-time",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/timestamp"
+    },
+    "delay": {
+      "type": "integer",
+      "description": "Current delay of the trip in seconds (delay, experimental in GTFS Realtime; used by Google); negative when early. Given in addition to stopTimeUpdates, which take precedence",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/delay"
+    },
+    "stopTimeUpdates": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "stopSequence": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "stop_sequence of the stop on the trip (stop_sequence), as in StopTime",
+            "x-iri": "https://datamodels.jp/ns/transit/stopSequence"
+          },
+          "stop": {
+            "type": "string",
+            "format": "uri",
+            "description": "The stop (stop_id): a Stop id; required for NEW and REPLACEMENT trips",
+            "x-iri": "https://datamodels.jp/ns/transit/stop"
+          },
+          "arrival": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Predicted or actual arrival at the stop (StopTimeEvent): delay and time, both required by GTFS-JP, uncertainty, and scheduledTime for NEW and REPLACEMENT trips",
+            "properties": {
+              "delay": {
+                "type": "integer",
+                "description": "Delay of the arrival in seconds (delay); negative when early. Exact seconds, not rounded",
+                "x-iri": "https://datamodels.jp/ns/transit/delay"
+              },
+              "time": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Time of the arrival (time): the scheduled time plus delay, the POSIX time written as an ISO 8601 date-time",
+                "x-iri": "https://datamodels.jp/ns/transit/time"
+              },
+              "uncertainty": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Uncertainty in seconds (uncertainty): 0 for a stop already passed, positive for a prediction",
+                "x-iri": "https://datamodels.jp/ns/transit/uncertainty"
+              },
+              "scheduledTime": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Scheduled time (scheduled_time) for a trip not in the timetable as given: allowed only for NEW and REPLACEMENT trips",
+                "x-iri": "https://datamodels.jp/ns/transit/scheduledTime"
+              }
+            },
+            "required": [
+              "delay",
+              "time",
+              "uncertainty"
+            ],
+            "x-iri": "https://datamodels.jp/ns/transit/arrival"
+          },
+          "departure": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Predicted or actual departure at the stop (StopTimeEvent): delay and time, both required by GTFS-JP, uncertainty, and scheduledTime for NEW and REPLACEMENT trips",
+            "properties": {
+              "delay": {
+                "type": "integer",
+                "description": "Delay of the departure in seconds (delay); negative when early. Exact seconds, not rounded",
+                "x-iri": "https://datamodels.jp/ns/transit/delay"
+              },
+              "time": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Time of the departure (time): the scheduled time plus delay, the POSIX time written as an ISO 8601 date-time",
+                "x-iri": "https://datamodels.jp/ns/transit/time"
+              },
+              "uncertainty": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Uncertainty in seconds (uncertainty): 0 for a stop already passed, positive for a prediction",
+                "x-iri": "https://datamodels.jp/ns/transit/uncertainty"
+              },
+              "scheduledTime": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Scheduled time (scheduled_time) for a trip not in the timetable as given: allowed only for NEW and REPLACEMENT trips",
+                "x-iri": "https://datamodels.jp/ns/transit/scheduledTime"
+              }
+            },
+            "required": [
+              "delay",
+              "time",
+              "uncertainty"
+            ],
+            "x-iri": "https://datamodels.jp/ns/transit/departure"
+          },
+          "stopScheduleRelationship": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "SKIPPED",
+              "NO_DATA",
+              "UNSCHEDULED"
+            ],
+            "description": "How the stop relates to the timetable (schedule_relationship of StopTimeUpdate): SCHEDULED, SKIPPED the vehicle does not stop, NO_DATA no prediction, UNSCHEDULED for every stop of an UNSCHEDULED trip and only there; SCHEDULED when not given",
+            "x-iri": "https://datamodels.jp/ns/transit/stopScheduleRelationship"
+          }
+        },
+        "required": [
+          "stopSequence"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "not": {
+                "required": [
+                  "stopScheduleRelationship"
+                ],
+                "properties": {
+                  "stopScheduleRelationship": {
+                    "enum": [
+                      "SKIPPED",
+                      "NO_DATA"
+                    ]
+                  }
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "arrival",
+                "departure"
+              ]
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "stopScheduleRelationship"
+              ],
+              "properties": {
+                "stopScheduleRelationship": {
+                  "const": "NO_DATA"
+                }
+              }
+            },
+            "then": {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "arrival"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "departure"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "description": "Predicted and actual times at the trip's stops (stop_time_update), sorted by stopSequence: the current stop is required, later stops when predicted, earlier stops recommended; every stop for NEW and REPLACEMENT trips, none for CANCELED and DELETED ones",
+      "x-ngsi": {
+        "type": "Property"
+      },
+      "x-iri": "https://datamodels.jp/ns/transit/stopTimeUpdates"
+    }
+  },
+  "required": [
+    "id",
+    "type",
+    "trip"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "not": {
+          "required": [
+            "scheduleRelationship"
+          ],
+          "properties": {
+            "scheduleRelationship": {
+              "enum": [
+                "CANCELED",
+                "DELETED"
+              ]
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "stopTimeUpdates"
+        ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "scheduleRelationship"
+        ],
+        "properties": {
+          "scheduleRelationship": {
+            "enum": [
+              "NEW",
+              "REPLACEMENT"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "stopTimeUpdates": {
+            "items": {
+              "required": [
+                "stop"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "scheduleRelationship"
+        ],
+        "properties": {
+          "scheduleRelationship": {
+            "const": "NEW"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "route"
+        ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "stopTimeUpdates"
+        ],
+        "properties": {
+          "stopTimeUpdates": {
+            "contains": {
+              "anyOf": [
+                {
+                  "required": [
+                    "arrival"
+                  ],
+                  "properties": {
+                    "arrival": {
+                      "required": [
+                        "uncertainty"
+                      ],
+                      "properties": {
+                        "uncertainty": {
+                          "exclusiveMinimum": 0
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "required": [
+                    "departure"
+                  ],
+                  "properties": {
+                    "departure": {
+                      "required": [
+                        "uncertainty"
+                      ],
+                      "properties": {
+                        "uncertainty": {
+                          "exclusiveMinimum": 0
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "timestamp"
+        ]
+      }
+    },
+    {
+      "if": {
+        "not": {
+          "required": [
+            "scheduleRelationship"
+          ],
+          "properties": {
+            "scheduleRelationship": {
+              "enum": [
+                "NEW",
+                "REPLACEMENT"
+              ]
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "stopTimeUpdates": {
+            "items": {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "arrival"
+                    ],
+                    "properties": {
+                      "arrival": {
+                        "required": [
+                          "scheduledTime"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "required": [
+                      "departure"
+                    ],
+                    "properties": {
+                      "departure": {
+                        "required": [
+                          "scheduledTime"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "scheduleRelationship"
+        ],
+        "properties": {
+          "scheduleRelationship": {
+            "const": "UNSCHEDULED"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "stopTimeUpdates": {
+            "items": {
+              "required": [
+                "stopScheduleRelationship"
+              ],
+              "properties": {
+                "stopScheduleRelationship": {
+                  "const": "UNSCHEDULED"
+                }
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "stopTimeUpdates": {
+            "items": {
+              "not": {
+                "required": [
+                  "stopScheduleRelationship"
+                ],
+                "properties": {
+                  "stopScheduleRelationship": {
+                    "const": "UNSCHEDULED"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "additionalProperties": false
+}

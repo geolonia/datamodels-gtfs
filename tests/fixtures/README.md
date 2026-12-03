@@ -23,6 +23,13 @@ positions for the subway, tram and Nippori-Toneri Liner, saved unchanged on
 Licence: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from the dataset
 [都営地下鉄・都電・日暮里舎人ライナー GTFS-RT](https://ckan.odpt.org/dataset/r_train_gtfs_rt-odpt_train-toei).
 Credit: 東京都交通局・公共交通オープンデータ協議会.
+`realtime/toei-train-trip-update.pb` is an edited extract of one fetch of
+`toei_odpt_train_trip_update` at the same time, from the same dataset and under the same licence and
+credit: the header and three of its TripUpdates (entities 100561H0, 60030500 and 310731T0), unchanged
+but written into a new message. `realtime/toei-train-static/`
+has the rows of `Toei-Train-GTFS.zip` (`feed_version` 20261120) for those three trips: their trips,
+stop times, calendar, routes and stops, copied unchanged.
+`realtime/tripupdate-example.json` is a copy of the catalog's TripUpdate example (CC0), and
 `realtime/vehicleposition-example.json` is a copy of the catalog's example
 (geolonia/datamodels, `models/transit/VehiclePosition/examples/example.json`, CC0).
 

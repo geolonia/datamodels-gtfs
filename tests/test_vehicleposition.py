@@ -127,8 +127,13 @@ def test_key_without_vehicle_id(make_feed):
     assert entities[1]["tripStartTime"] == "08:10:00"
     assert found(problems) == [
         ("required-missing", "entity c: vehicle.trip.start_time", "error"),
-        ("no-key", "entity d: vehicle.vehicle.id", "error"),
+        ("no-key", "entity d: vehicle.trip.start_date", "error"),  # no calendar to give the service day
     ]
+    calendar = {"calendar.txt": "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,"
+                                "end_date\n平日,1,1,1,1,1,0,0,20260401,20270331\n"}
+    (entity,), problems = run(feed(("d", no_date)), make_feed(STATIC | calendar))
+    assert entity["id"] == f"urn:ngsi-ld:VehiclePosition:{KEY}:weekday_0805_2:2026-07-15"  # from the calendar
+    assert "tripStartDate" not in entity and len(problems) == 0
 
 
 def test_problems(make_feed):
@@ -268,10 +273,10 @@ def test_start_time_without_static_feed(make_feed):
     entities, problems = run(feed(("a", run_at("08:10:00")), ("b", run_at("08:20:00")), ("c", run_at(None)),
                                   ("d", run_at("08:10"))))  # an invalid start_time is still a start_time
     assert [e["id"] for e in entities] == [f"urn:ngsi-ld:VehiclePosition:{KEY}:F1:2026-07-15"]
-    assert found(problems) == [("no-key", "entity a: vehicle.vehicle.id", "error"),
-                               ("no-key", "entity b: vehicle.vehicle.id", "error"),
+    assert found(problems) == [("no-key", "entity a: vehicle.trip.start_time", "error"),
+                               ("no-key", "entity b: vehicle.trip.start_time", "error"),
                                ("not-time", "entity d: vehicle.trip.start_time", "error"),
-                               ("no-key", "entity d: vehicle.vehicle.id", "error")]
+                               ("no-key", "entity d: vehicle.trip.start_time", "error")]
     entities, _ = run(feed(("a", run_at("08:10:00")), ("b", run_at("08:20:00"))), make_feed(STATIC))
     assert [e["id"].rsplit(":", 3)[1] for e in entities] == ["08", "08"] and len({e["id"] for e in entities}) == 2
 

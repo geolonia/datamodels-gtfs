@@ -1,14 +1,14 @@
 # datamodels-gtfs
 
 Convert GTFS-JP feeds into the entities of the [datamodels.jp](https://datamodels.jp) `transit`
-subject (NGSI-LD, key-values or normalized). Planned next: GTFS Realtime conversion, and checks
-of GTFS Realtime feeds against the GTFS-JP v4.0 Part 2 rules that a JSON Schema cannot check
-(not implemented yet).
+subject (NGSI-LD, key-values or normalized), and GTFS Realtime feeds into TripUpdate and
+VehiclePosition entities. Planned next: ServiceAlert, and checks of GTFS Realtime feeds against the
+GTFS-JP v4.0 Part 2 rules that a JSON Schema cannot check (not implemented yet).
 
 GTFS-JP のフィードを [datamodels.jp](https://datamodels.jp) の `transit` 分野のエンティティ
-（NGSI-LD、キー・バリュー形式と正規化形式）に変換するツールです。GTFS Realtime の変換と、
-JSON Schema では確かめられない GTFS-JP 第4.0版 第2部の規則による GTFS Realtime フィードの検査は、
-これから作ります（まだありません）。
+（NGSI-LD、キー・バリュー形式と正規化形式）に、GTFS Realtime のフィードを TripUpdate と
+VehiclePosition のエンティティに変換するツールです。ServiceAlert と、JSON Schema では確かめられない
+GTFS-JP 第4.0版 第2部の規則による GTFS Realtime フィードの検査は、これから作ります（まだありません）。
 
 > **Status: early development.** Converted so far: `feed_info.txt` → FeedInfo, `agency.txt` → Agency,
 > `stops.txt` → Stop, `routes.txt` → Route, `shapes.txt` → Shape, `calendar.txt` → Calendar,
@@ -42,7 +42,7 @@ datamodels-gtfs static ToeiBus-GTFS.zip --feed-key 8000020130001-toeibus -o enti
 ```
 
 ```bash
-datamodels-gtfs realtime vehicle.pb --static ToeiBus-GTFS.zip --feed-key 8000020130001-toeibus -o vehicles.jsonl
+datamodels-gtfs realtime trip_update.pb --static Toei-Train-GTFS.zip --feed-key 8000020130001-toeitrain -o trips.jsonl
 ```
 
 ```bash
@@ -87,15 +87,18 @@ datamodels-gtfs validate entities.jsonl
   from `LANG`); `--problems-json` also writes them as JSON. Exit codes: 0 when there are no errors
   (warnings only), 1 when the feed has errors (the entities are still written), 2 when the tool
   cannot run (no such feed, a bad `--feed-key`, a file that cannot be read); then nothing is written.
-- `realtime FEED.pb` reads one GTFS Realtime feed (a fetch saved to a file) and writes its vehicles
-  as VehiclePosition entities, one per vehicle (`urn:ngsi-ld:VehiclePosition:<feedKey>:<vehicle.id>`),
-  following the catalog and the decisions of geolonia/datamodels#375: times as ISO 8601 with
-  `+09:00`, enumerations by name, and in `--normalized` form `observedAt` on the measured values.
-  `--static` names the GTFS-JP feed it belongs to, so trips, routes and stops are checked against it.
-  A vehicle without `vehicle.id` gets the id `<trip_id>:<service day>`, and for a trip in
-  frequencies.txt also its start time. Telling those trips apart needs `--static`: without it, a
-  vehicle with a `start_time` but no `vehicle.id` is reported and skipped.
-  Problems name the feed entity and the field. TripUpdate and ServiceAlert come next (#1).
+- `realtime FEED.pb` reads one GTFS Realtime feed (a fetch saved to a file) and writes a TripUpdate
+  per run of a trip (`urn:ngsi-ld:TripUpdate:<feedKey>:<trip_id>:<service day>`, and `:<start time>`
+  for a trip in frequencies.txt) and a VehiclePosition per vehicle
+  (`urn:ngsi-ld:VehiclePosition:<feedKey>:<vehicle.id>`), following the catalog and the decisions of
+  geolonia/datamodels#375: times as ISO 8601 with `+09:00`, enumerations by name, and in
+  `--normalized` form `observedAt` on the measured values. `--static` names the GTFS-JP feed it
+  belongs to: trips, routes and stops are checked against it, the service day of a trip without
+  `start_date` comes from its calendar, and when a stop gives only `time` or only `delay` (GTFS-JP
+  requires both), the other is worked out from the scheduled time in stop_times.txt, with a warning.
+  A run is told apart by its start time only for a trip in frequencies.txt, which needs `--static`:
+  without it, a vehicle or trip update with a `start_time` but no `vehicle.id` (for a VehiclePosition)
+  is reported and skipped. Problems name the feed entity and the field. ServiceAlert comes next (#1).
 - `validate` checks each entity against `https://datamodels.jp/schema/transit/<Type>/v1.json`:
   exit 1 when an entity does not match, 2 when the input or a schema cannot be read.
 
@@ -131,14 +134,16 @@ datamodels-gtfs validate entities.jsonl
   から）。`--problems-json` で JSON にも書きます。終了コードは、エラーが無ければ（警告だけなら）0、
   フィードにエラーがあれば 1（エンティティは書きます）、ツールが動けないとき（フィードが無い、
   `--feed-key` が正しくない、読めないファイルがある）は 2 で、このときは何も書きません。
-- `realtime FEED.pb` は GTFS Realtime のフィード（取得してファイルに保存したもの）を読み、車両ごとに
-  VehiclePosition のエンティティを書きます（`urn:ngsi-ld:VehiclePosition:<feedKey>:<vehicle.id>`）。
-  カタログと geolonia/datamodels#375 の決定に従い、時刻は `+09:00` 付きの ISO 8601、列挙値は名前で書き、
-  `--normalized` では測った値に `observedAt` を付けます。`--static` で対応する GTFS-JP フィードを指定すると、
-  便、路線、停留所を照らし合わせます。`vehicle.id` の無い車両の id は `<trip_id>:<運行日>` で、
-  frequencies.txt の便では始発時刻も入ります。その便かどうかを決めるには `--static` が必要なため、
-  `--static` が無いときに `vehicle.id` が無く `start_time` のある車両は、報告して使いません。問題はフィードのエンティティと項目で示します。TripUpdate と
-  ServiceAlert は次に対応します（#1）。
+- `realtime FEED.pb` は GTFS Realtime のフィード（取得してファイルに保存したもの）を読み、便の運行ごとに
+  TripUpdate（`urn:ngsi-ld:TripUpdate:<feedKey>:<trip_id>:<運行日>`、frequencies.txt の便は
+  `:<始発時刻>` を続けます）を、車両ごとに VehiclePosition（`urn:ngsi-ld:VehiclePosition:<feedKey>:<vehicle.id>`）
+  を書きます。カタログと geolonia/datamodels#375 の決定に従い、時刻は `+09:00` 付きの ISO 8601、列挙値は
+  名前で書き、`--normalized` では測った値に `observedAt` を付けます。`--static` で対応する GTFS-JP フィードを
+  指定すると、便、路線、停留所を照らし合わせ、`start_date` の無い便の運行日をカレンダーから決め、停留所に
+  `time` か `delay` の片方しか無いとき（GTFS-JP では両方必須）は、stop_times.txt の時刻からもう片方を求めて
+  警告を出します。始発時刻で運行を分けるのは frequencies.txt の便だけで、それには `--static` が必要なため、
+  `--static` が無いときに `start_time` のある運行（VehiclePosition では `vehicle.id` の無い車両）は、
+  報告して使いません。問題はフィードのエンティティと項目で示します。ServiceAlert は次に対応します（#1）。
 - `validate` は、各エンティティを `https://datamodels.jp/schema/transit/<型>/v1.json` で検証します。
   合わないエンティティがあれば 1、入力やスキーマを読めなければ 2 で終わります。
 

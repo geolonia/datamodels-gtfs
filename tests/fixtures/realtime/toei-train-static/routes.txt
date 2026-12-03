@@ -1,0 +1,4 @@
+route_id,agency_id,route_short_name,route_long_name,route_desc,route_type,route_url,route_color,route_text_color
+1,toei,,浅草線,,1,,FF535F,
+3,toei,,新宿線,,1,,9FB01C,
+6,toei,,東京さくらトラム（都電荒川線）,,0,,,

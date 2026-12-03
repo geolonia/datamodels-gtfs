@@ -1,0 +1,4 @@
+route_id,service_id,trip_id,trip_headsign,trip_short_name,direction_id,block_id,shape_id,wheelchair_accessible,bikes_allowed
+1,0,100561H0,青砥,,0,,,,
+3,0,310731T0,笹塚,,1,,,,
+6,0,60030500,早稲田,,0,,,,
