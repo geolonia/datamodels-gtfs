@@ -44,14 +44,16 @@ class Context:
     static: Feed | None = None
     source: str | None = None  # the feed's file name, for problems
     problems: Problems = field(default_factory=Problems)
+    rules: bool = False  # also the GTFS-JP rules of ``check`` that a schema cannot check
     _ids: dict[tuple[str, str], set[str]] = field(default_factory=dict)
     _missing: set[str] = field(default_factory=set)  # static files reported missing
     _timetable: object = None
 
     @classmethod
     def open(cls, feed_key: str, static: Feed | None = None, source: str | None = None,
-             problems: Problems | None = None) -> Context:
-        return cls(check_feed_key(feed_key), static, source, problems if problems is not None else Problems())
+             problems: Problems | None = None, rules: bool = False) -> Context:
+        return cls(check_feed_key(feed_key), static, source, problems if problems is not None else Problems(),
+                   rules)
 
     @property
     def timetable(self):

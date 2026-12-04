@@ -21,11 +21,13 @@ class FeedUnreadable(ValueError):
 
 
 def convert(data: bytes, feed_key: str, static: Feed | None = None, types: Iterable[str] | None = None,
-            normalized: bool = False, problems: Problems | None = None, source: str | None = None) -> Iterator[dict]:
+            normalized: bool = False, problems: Problems | None = None, source: str | None = None,
+            rules: bool = False) -> Iterator[dict]:
     """Yield the entities of one GTFS Realtime feed; problems are appended to ``problems``.
 
     ``static`` is the GTFS-JP feed the realtime feed belongs to: references are checked against it, and
     it says which trips are in frequencies.txt (D13). Without it, nothing is checked against the timetable.
+    ``rules`` adds the GTFS-JP rules of ``datamodels-gtfs check`` that need the feed time or the timetable.
     """
     try:
         from google.protobuf.message import DecodeError
@@ -43,7 +45,7 @@ def convert(data: bytes, feed_key: str, static: Feed | None = None, types: Itera
     if not message.HasField("header") or not message.header.HasField("gtfs_realtime_version"):
         # Parsing does not check proto2 required fields: an empty file reads as a message without a header.
         raise FeedUnreadable("not a GTFS Realtime feed: it has no header with gtfs_realtime_version")
-    ctx = Context.open(feed_key, static, source, problems)
+    ctx = Context.open(feed_key, static, source, problems, rules)
     _check_header(ctx, message)
     for name in TYPES:
         if name not in selected:

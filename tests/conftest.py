@@ -10,6 +10,13 @@ FIXTURES = HERE / "fixtures"
 SCHEMAS = HERE / "schemas"
 
 
+@pytest.fixture(autouse=True)
+def english(monkeypatch):
+    """Messages in English, whatever the locale: the CLI's default language comes from LC_ALL, LC_MESSAGES or LANG."""
+    for var in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        monkeypatch.delenv(var, raising=False)
+
+
 @pytest.fixture
 def make_feed(tmp_path):
     """Write a feed folder (or a zip with ``zip_dir``) from {file name: text}."""
