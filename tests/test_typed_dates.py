@@ -37,6 +37,8 @@ def test_dates_follow_the_schema(name):
         properties.update(part.get("properties", {}))
     expected = {}
     for attr, prop in properties.items():
+        if prop.get("x-ngsi", {}).get("type", "Property") == "Property":  # not a geometry, which is a $ref
+            assert "$ref" not in prop, f"{name}.{attr}: a $ref would hide a date format from this test"
         formats = _formats(prop)
         if formats:
             assert len(formats) == 1, f"{name}.{attr}: date or date-time, typed by its value"
@@ -49,3 +51,5 @@ def test_typed_values_read_back():
     norm = normalize(entity, {"serviceId": "Property", "date": "Property"}, {"date": "Date"})
     assert norm["date"] == {"type": "Property", "value": {"@type": "Date", "@value": "2026-07-20"}}
     assert key_values(norm)["date"] == "2026-07-20"
+    json_value = {"type": "JsonProperty", "json": {"@type": "Date", "@value": "1"}}
+    assert key_values({"id": "x", "type": "T", "data": json_value})["data"] == json_value["json"]
