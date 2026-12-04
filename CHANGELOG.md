@@ -4,15 +4,7 @@ All notable changes to `datamodels-gtfs`. The format follows [Keep a Changelog](
 
 ## [Unreleased]
 
-### Changed
-
-- A `duplicate-id` problem whose key is a hash (FareRule, Transfer, Attribution without attribution_id) names the hashed columns in its column, without "the hash of"; the message says "the hash of …" in English and "… のハッシュ" in Japanese. Keys of several columns are written the same way, without an English "and": `shape_id, shape_pt_sequence`, `trip_id, start_time` (Frequency), `service_id, date` (CalendarDate).
-
-### Fixed
-
-- `-o` writes to an output that is not a regular file, such as `/dev/null`, `/dev/stdout` or a FIFO; before, it exited with 2 without write access to the output's folder, as the temporary file was made next to it.
-
-## [0.1.0] - 2026-12-04
+## [0.1.0] - 2026-12-05
 
 The first release: every GTFS-JP static type and every GTFS Realtime type of the datamodels.jp `transit` subject, written as NGSI-LD, and `check` for the GTFS-JP v4.0 Part 2 rules that a JSON Schema cannot check (#1).
 
