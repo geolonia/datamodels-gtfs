@@ -110,11 +110,12 @@ datamodels-gtfs validate entities.jsonl
   trips missing from the static feed) and these GTFS-JP rules: `uncertainty` is 0 at a stop whose
   time is before the feed time (`uncertain-passed`); where a stop event gives both, `time` is the
   scheduled time + `delay` (`inconsistent-delay`; the scheduled time comes from `--static`, or from
-  `scheduled_time` for NEW and REPLACEMENT trips); the feed is no older than 30 s when fetched
-  (`stale`, a warning; a feed made more than 30 s after it was fetched means a clock is wrong). The
-  rules look at the values the feed sends, not at values worked out from them. The fetch time is the
-  file's modification time, or `--fetched-at` for a single snapshot. A snapshot that cannot be read
-  stops the run with exit code 2.
+  `scheduled_time` for NEW and REPLACEMENT trips); `header.timestamp` is no older than 10 minutes
+  when fetched, as GTFS-JP renews it even without changes (`stale`; a feed made more than 30 s after
+  it was fetched means a clock is wrong, a warning). The 30 s refresh of the content cannot be seen
+  in a snapshot. The rules look at the values the feed sends, not at values worked out from them.
+  The fetch time is the file's modification time, or `--fetched-at` for a single snapshot. A
+  snapshot that cannot be read stops the run with exit code 2.
 - `validate` checks each entity against `https://datamodels.jp/schema/transit/<Type>/v1.json`:
   exit 1 when an entity does not match, 2 when the input or a schema cannot be read.
 
@@ -169,7 +170,9 @@ datamodels-gtfs validate entities.jsonl
   次の GTFS-JP の規則を当てはめます。時刻がフィードの時刻より前の停留所では `uncertainty` が 0
   （`uncertain-passed`）。停車イベントに両方あるときは `time` = 予定時刻 + `delay`（`inconsistent-delay`。
   予定時刻は `--static` から、NEW と REPLACEMENT の便では `scheduled_time` から取ります）。取得したとき、
-  フィードが 30 秒より古くない（`stale`、警告。取得より 30 秒以上あとに作られたフィードは、時計のずれです）。
+  `header.timestamp` が 10 分より古くない（`stale`。GTFS-JP では変化が無くても更新します。取得より 30 秒以上
+  あとに作られたフィードは時計のずれで、警告です）。内容を 30 秒ごとに更新する規則は、スナップショットでは
+  確かめられません。
   規則はフィードが送った値で確かめ、そこから求めた値は使いません。取得した時刻はファイルの更新日時で、
   スナップショットが 1 つなら `--fetched-at` でも指定できます。読めないスナップショットがあると、終了コード 2 で
   止まります。

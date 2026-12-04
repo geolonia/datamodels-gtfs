@@ -5,8 +5,10 @@ ids missing from the static feed), with the rules that need the feed time or the
 
 - ``uncertain-passed``: uncertainty above 0 at a stop event whose time is before the feed time;
 - ``inconsistent-delay``: time is not the scheduled time + delay where an event gives both;
-- ``stale`` and ``header.timestamp``: the feed is refreshed within 30 seconds, measured against when the
-  snapshot was fetched.
+- ``stale`` and ``header.timestamp``: the header's timestamp is renewed at least every 10 minutes, even
+  when nothing changes (p.124-125), measured against when the snapshot was fetched. The rule that the
+  content is refreshed every 30 seconds cannot be seen in one snapshot: an unchanged feed keeps its
+  timestamp.
 """
 
 from __future__ import annotations
@@ -21,8 +23,10 @@ from . import FeedUnreadable, convert
 from .context import JST, iso_time
 from .proto import parse
 
-# GTFS-JP: a feed is refreshed at least every 30 seconds.
-FRESH_SECONDS = 30
+# GTFS-JP: FeedHeader.timestamp is renewed within 10 minutes even when nothing changes (p.124-125).
+FRESH_SECONDS = 600
+# A feed made this long after it was fetched means a clock is wrong.
+CLOCK_SECONDS = 30
 
 
 @dataclass(frozen=True)
@@ -82,11 +86,11 @@ def _freshness(snapshot: Snapshot, problems: Problems) -> None:
     age = snapshot.fetched_at - header.timestamp
     if age > FRESH_SECONDS:
         problems.add(Problem("stale", f"the feed was made at {made}, {age} s before it was fetched at {fetched}; "
-                             f"GTFS-JP refreshes it at least every {FRESH_SECONDS} s",
-                             f"フィードは {made} に作られ、取得した {fetched} の {age} 秒前です。GTFS-JP では "
-                             f"{FRESH_SECONDS} 秒以内に更新します",
-                             file=snapshot.source, column="header.timestamp", level="warning"))
-    elif age < -FRESH_SECONDS:
+                             "GTFS-JP renews header.timestamp at least every 10 minutes, even without changes",
+                             f"フィードは {made} に作られ、取得した {fetched} の {age} 秒前です。GTFS-JP では、"
+                             "変化が無くても header.timestamp を 10 分以内に更新します",
+                             file=snapshot.source, column="header.timestamp"))
+    elif age < -CLOCK_SECONDS:
         problems.add(Problem("out-of-range", f"the feed was made at {made}, {-age} s after it was fetched at "
                              f"{fetched}; a clock is wrong", f"フィードは {made} に作られ、取得した {fetched} "
                              f"の {-age} 秒後です。どちらかの時計がずれています",

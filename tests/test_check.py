@@ -33,8 +33,8 @@ def test_parse_time():
 
 def test_freshness(make_feed):
     data = feed(("e1", example), header_time=EXAMPLE_TIME)
-    assert checked(data, fetched_at=EXAMPLE_TIME + 30)[1].errors == []
-    assert found(checked(data, fetched_at=EXAMPLE_TIME + 31)[1]) == [("stale", "header.timestamp", "warning")]
+    assert len(checked(data, fetched_at=EXAMPLE_TIME + 600)[1]) == 0  # unchanged for 10 minutes: allowed
+    assert found(checked(data, fetched_at=EXAMPLE_TIME + 601)[1]) == [("stale", "header.timestamp", "error")]
     assert found(checked(data, fetched_at=EXAMPLE_TIME - 31)[1]) == [("out-of-range", "header.timestamp", "warning")]
     count, problems = checked(feed(("e1", example)))
     assert count == 1 and found(problems) == [("required-missing", "header.timestamp", "error")]
