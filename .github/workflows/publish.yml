@@ -58,9 +58,9 @@ jobs:
       # The wheel must carry the files the code reads at run time.
       - name: Check the wheel
         run: |
-          contents="$(unzip -l dist/*.whl)"
+          unzip -Z1 dist/*.whl > wheel-files.txt  # one path per line
           for file in datamodels_gtfs/realtime/gtfs-realtime.desc datamodels_gtfs/realtime/LICENSE-gtfs-realtime.txt; do
-            grep -q "$file" <<<"$contents" || { echo "::error::The wheel has no $file."; exit 1; }
+            grep -qxF "$file" wheel-files.txt || { echo "::error::The wheel has no $file."; exit 1; }
           done
 
       - name: Keep the files

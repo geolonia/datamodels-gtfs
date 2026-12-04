@@ -209,7 +209,7 @@ uv run ruff check .
 `tests/schemas/` holds copies of the published schemas, and of the catalog schemas they refer to,
 so the tests run offline;
 `uv run python scripts/update_schemas.py` refreshes them, and CI checks that they are current.
-The test fixtures are extracts of Toei's real feeds; see [tests/fixtures/README.md](tests/fixtures/README.md)
+The test fixtures are extracts of Toei's real feeds; see [tests/fixtures/README.md](https://github.com/geolonia/datamodels-gtfs/blob/main/tests/fixtures/README.md)
 for the source and licence.
 
 ### Release / リリース
@@ -217,14 +217,14 @@ for the source and licence.
 1. In a PR: set `__version__` in `src/datamodels_gtfs/__init__.py` and move the entries under
    Unreleased in [CHANGELOG.md](https://github.com/geolonia/datamodels-gtfs/blob/main/CHANGELOG.md) to a section for the version and the release date.
 2. After it is merged, publish a GitHub release whose tag is `v` + the version, such as `v0.1.0`, on
-   the merged commit. [publish.yml](.github/workflows/publish.yml) then checks the tag, runs the tests,
+   the merged commit. [publish.yml](https://github.com/geolonia/datamodels-gtfs/blob/main/.github/workflows/publish.yml) then checks the tag, runs the tests,
    builds the wheel and the sdist, and publishes them on PyPI by trusted publishing (no token is stored
    here). A pre-release publishes nothing.
 
 1. PR で `src/datamodels_gtfs/__init__.py` の `__version__` を変え、[CHANGELOG.md](https://github.com/geolonia/datamodels-gtfs/blob/main/CHANGELOG.md) の
    Unreleased の項目を、そのバージョンとリリース日の節に移します。
 2. マージ後、そのコミットに `v` + バージョン（例: `v0.1.0`）のタグで GitHub のリリースを公開します。
-   [publish.yml](.github/workflows/publish.yml) がタグを確かめ、テストを実行し、wheel と sdist を作り、
+   [publish.yml](https://github.com/geolonia/datamodels-gtfs/blob/main/.github/workflows/publish.yml) がタグを確かめ、テストを実行し、wheel と sdist を作り、
    trusted publishing で PyPI に公開します（トークンはこのリポジトリに置きません）。プレリリースでは
    何も公開しません。
 
@@ -237,7 +237,7 @@ for the source and licence.
 
 ## License / ライセンス
 
-[MIT](LICENSE). `src/datamodels_gtfs/realtime/gtfs-realtime.proto` (and the descriptor built from it) is
+[MIT](https://github.com/geolonia/datamodels-gtfs/blob/main/LICENSE). `src/datamodels_gtfs/realtime/gtfs-realtime.proto` (and the descriptor built from it) is
 from [google/transit](https://github.com/google/transit), Apache-2.0
-([LICENSE-gtfs-realtime.txt](src/datamodels_gtfs/realtime/LICENSE-gtfs-realtime.txt)).
-Test fixtures: see [tests/fixtures/README.md](tests/fixtures/README.md).
+([LICENSE-gtfs-realtime.txt](https://github.com/geolonia/datamodels-gtfs/blob/main/src/datamodels_gtfs/realtime/LICENSE-gtfs-realtime.txt)).
+Test fixtures: see [tests/fixtures/README.md](https://github.com/geolonia/datamodels-gtfs/blob/main/tests/fixtures/README.md).
