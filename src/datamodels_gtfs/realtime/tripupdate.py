@@ -36,6 +36,8 @@ KINDS = {
     "delay": "Property",
     "stopTimeUpdates": "Property",
 }
+# Properties with format date or date-time in the schema: typed in normalized form (catalog guide).
+DATES = {"tripStartDate": "Date", "timestamp": "DateTime"}
 
 # The progress at `timestamp`: in normalized form, timestamp is also their observedAt (D4, D11).
 OBSERVED = ("delay", "stopTimeUpdates")

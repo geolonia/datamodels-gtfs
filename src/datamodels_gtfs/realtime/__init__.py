@@ -57,7 +57,7 @@ def convert(data: bytes, feed_key: str, static: Feed | None = None, types: Itera
 
 def _normalized(entity: dict, module) -> dict:
     """The normalized form; ``timestamp`` is also the observedAt of the measured values (D4)."""
-    out = normalize(entity, module.KINDS)
+    out = normalize(entity, module.KINDS, getattr(module, "DATES", None))
     observed = entity.get("timestamp")
     if observed is not None:
         for name in getattr(module, "OBSERVED", ()):

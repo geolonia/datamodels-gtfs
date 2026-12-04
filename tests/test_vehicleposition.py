@@ -80,7 +80,8 @@ def test_catalog_example(make_feed, schemas):
 def test_normalized_observed_at(schemas):
     (entity,), _ = run(feed(("e1", example)), normalized=True)
     observed = "2026-07-15T08:22:35+09:00"
-    assert entity["timestamp"] == {"type": "Property", "value": observed}
+    assert entity["timestamp"] == {"type": "Property", "value": {"@type": "DateTime", "@value": observed}}
+    assert entity["tripStartDate"] == {"type": "Property", "value": {"@type": "Date", "@value": "2026-07-15"}}
     assert entity["location"]["observedAt"] == observed and entity["speed"]["observedAt"] == observed
     assert "observedAt" not in entity["trip"] and "observedAt" not in entity["vehicleId"]
     assert entity["trip"] == {"type": "Relationship", "object": f"urn:ngsi-ld:Trip:{KEY}:weekday_0805_2"}

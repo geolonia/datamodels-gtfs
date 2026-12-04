@@ -51,7 +51,8 @@ datamodels-gtfs validate entities.jsonl
 ```
 
 - `static FEED` reads a GTFS zip file or folder and writes one entity per line (JSON Lines).
-  `--normalized` writes the normalized form; `--type Agency` limits the types.
+  `--normalized` writes the normalized form, with dates and date-times typed as the catalog's
+  examples (`{"@type": "Date", "@value": "2026-04-01"}`); `--type Agency` limits the types.
 - `--feed-key` goes into every id: `urn:ngsi-ld:<Type>:<feedKey>:<GTFS id>`. Use the publisher's
   13-digit corporate number (法人番号), a hyphen and a feed name
   ([geolonia/datamodels#358](https://github.com/geolonia/datamodels/issues/358)).
@@ -122,7 +123,8 @@ datamodels-gtfs validate entities.jsonl
 日本語：
 
 - `static FEED` は GTFS の zip ファイルかフォルダを読み、1 行に 1 エンティティ（JSON Lines）を書きます。
-  `--normalized` で正規化形式、`--type Agency` で型を絞ります。
+  `--normalized` で正規化形式にし、日付と日時はカタログの例のとおり型付きで書きます
+  （`{"@type": "Date", "@value": "2026-04-01"}`）。`--type Agency` で型を絞ります。
 - `--feed-key` はすべての id に入ります（`urn:ngsi-ld:<型>:<feedKey>:<GTFS の ID>`）。提供する組織の
   法人番号（13 桁）、ハイフン、フィードの名前を勧めます。
 - 名前は LanguageProperty です。フィードの言語の値に、`translations.txt` の読み（`ja-Hrkt`）と

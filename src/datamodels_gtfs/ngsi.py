@@ -21,8 +21,18 @@ def ordered(entity: dict, kinds: dict[str, str]) -> dict:
     return {k: entity[k] for k in ("id", "type", *kinds) if k in entity}
 
 
-def normalize(entity: dict, kinds: dict[str, str]) -> dict:
-    """The normalized form of a key-values entity; ``kinds`` gives each attribute's NGSI-LD type."""
+def typed(value: str, value_type: str) -> dict:
+    """A JSON-LD typed value, ``{"@type": "Date", "@value": "2026-04-01"}``."""
+    return {"@type": value_type, "@value": value}
+
+
+def normalize(entity: dict, kinds: dict[str, str], dates: dict[str, str] | None = None) -> dict:
+    """The normalized form of a key-values entity; ``kinds`` gives each attribute's NGSI-LD type.
+
+    ``dates`` names the Properties whose schema format is ``date`` or ``date-time``: their values are
+    written typed, ``{"@type": "Date" or "DateTime", "@value": …}``, as the catalog's guide says.
+    """
+    dates = dates or {}
     out: dict = {"@context": CONTEXT, "id": entity["id"], "type": entity["type"]}
     for name, value in entity.items():
         if name in ("id", "type", "@context"):
@@ -33,6 +43,8 @@ def normalize(entity: dict, kinds: dict[str, str]) -> dict:
             out[name] = {"type": kind, member: value[member]}
         elif kind == "Relationship":
             out[name] = {"type": "Relationship", "object": value}
+        elif name in dates:
+            out[name] = {"type": kind, "value": typed(value, dates[name])}
         else:
             out[name] = {"type": kind, "value": value}
     return out

@@ -24,6 +24,8 @@ KINDS = {
     "feedContactEmail": "Property",
     "feedContactUrl": "Property",
 }
+# Properties with format date or date-time in the schema: typed in normalized form (catalog guide).
+DATES = {"feedStartDate": "Date", "feedEndDate": "Date"}
 
 # Attribute ← (column, format checked at conversion; see Context.copy).
 TEXT = {
