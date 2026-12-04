@@ -12,7 +12,7 @@ All notable changes to `datamodels-gtfs`. The format follows [Keep a Changelog](
 
 - `-o` writes to an output that is not a regular file, such as `/dev/null`, `/dev/stdout` or a FIFO; before, it exited with 2 without write access to the output's folder, as the temporary file was made next to it.
 
-## [0.1.0] - 2026-12-04
+## [0.1.0] - 2026-12-05
 
 The first release: every GTFS-JP static type and every GTFS Realtime type of the datamodels.jp `transit` subject, written as NGSI-LD, and `check` for the GTFS-JP v4.0 Part 2 rules that a JSON Schema cannot check (#1).
 
