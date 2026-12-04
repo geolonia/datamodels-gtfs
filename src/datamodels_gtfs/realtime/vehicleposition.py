@@ -38,6 +38,8 @@ KINDS = {
     "occupancyStatus": "Property",
     "occupancyPercentage": "Property",
 }
+# Properties with format date or date-time in the schema: typed in normalized form (catalog guide).
+DATES = {"tripStartDate": "Date", "timestamp": "DateTime"}
 
 # What the vehicle measured at `timestamp`: in normalized form, timestamp is also their observedAt (D4).
 OBSERVED = ("location", "bearing", "odometer", "speed", "currentStopSequence", "stop", "currentStatus",

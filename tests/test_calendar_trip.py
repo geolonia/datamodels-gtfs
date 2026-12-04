@@ -48,6 +48,7 @@ def test_calendar(make_feed, schemas):
     assert errors(kv, schemas) == []
     (norm,), _ = run(path, ["Calendar"], normalized=True)
     assert norm["monday"] == {"type": "Property", "value": True}
+    assert norm["startDate"] == {"type": "Property", "value": {"@type": "Date", "@value": "2026-04-01"}}
     assert errors(norm, schemas) == []
 
 
