@@ -3,13 +3,12 @@
 Convert GTFS-JP feeds into the entities of the [datamodels.jp](https://datamodels.jp) `transit`
 subject (NGSI-LD, key-values or normalized), and GTFS Realtime feeds into TripUpdate,
 VehiclePosition and ServiceAlert entities. `check` tests saved GTFS Realtime snapshots against the
-GTFS-JP v4.0 Part 2 rules that a JSON Schema cannot check (the first rules; more follow).
+GTFS-JP v4.0 Part 2 rules that a JSON Schema cannot check.
 
 GTFS-JP のフィードを [datamodels.jp](https://datamodels.jp) の `transit` 分野のエンティティ
 （NGSI-LD、キー・バリュー形式と正規化形式）に、GTFS Realtime のフィードを TripUpdate、
 VehiclePosition、ServiceAlert のエンティティに変換するツールです。`check` は、保存した GTFS Realtime の
-スナップショットを、JSON Schema では確かめられない GTFS-JP 第4.0版 第2部の規則で検査します（最初の規則。
-ほかの規則も続けて加えます）。
+スナップショットを、JSON Schema では確かめられない GTFS-JP 第4.0版 第2部の規則で検査します。
 
 > **Status: early development.** Converted so far: `feed_info.txt` → FeedInfo, `agency.txt` → Agency,
 > `stops.txt` → Stop, `routes.txt` → Route, `shapes.txt` → Shape, `calendar.txt` → Calendar,
@@ -114,7 +113,13 @@ datamodels-gtfs validate entities.jsonl
   `scheduled_time` for NEW and REPLACEMENT trips); `header.timestamp` is no older than 10 minutes
   when fetched, as GTFS-JP renews it even without changes (`stale`; a feed made more than 30 s after
   it was fetched means a clock is wrong, a warning). The 30 s refresh of the content cannot be seen
-  in a snapshot. The rules look at the values the feed sends, not at values worked out from them.
+  in a snapshot. An alert whose every active period ended more than a week before the feed time is
+  reported (`alert-old`; one still going on, or without an end, is never old). Over consecutive
+  snapshots of the trip update feed (in time order; empty snapshots, and those with only vehicles or
+  alerts, are left out of this), a trip that leaves the feed before 1 minute after its arrival at the last stop is
+  reported (`trip-dropped`, with `--static`): the arrival is the update's own time at the last stop,
+  or the timetable's plus the last delay. Snapshots 5 minutes apart only show trips that left well
+  before that minute. The rules look at the values the feed sends, not at values worked out from them.
   The fetch time is the file's modification time, or `--fetched-at` for a single snapshot. A
   snapshot that cannot be read stops the run with exit code 2.
 - `validate` checks each entity against `https://datamodels.jp/schema/transit/<Type>/v1.json`:
@@ -174,7 +179,12 @@ datamodels-gtfs validate entities.jsonl
   予定時刻は `--static` から、NEW と REPLACEMENT の便では `scheduled_time` から取ります）。取得したとき、
   `header.timestamp` が 10 分より古くない（`stale`。GTFS-JP では変化が無くても更新します。取得より 30 秒以上
   あとに作られたフィードは時計のずれで、警告です）。内容を 30 秒ごとに更新する規則は、スナップショットでは
-  確かめられません。
+  確かめられません。すべての有効期間がフィードの時刻の 1 週間より前に終わったお知らせを報告します
+  （`alert-old`。続いているお知らせや、終わりの無いお知らせは古くなりません）。便の更新のフィードの続いた
+  スナップショット（時刻順。空のスナップショットと、車両やお知らせだけのスナップショットは除きます）で、終点に着いて 1 分たつ前に
+  フィードから消えた便を報告します（`trip-dropped`、`--static` が必要）。着く時刻は、更新にある終点の時刻か、
+  時刻表の時刻に最後の遅れを足したものです。5 分おきのスナップショットでは、その 1 分よりかなり前に消えた便
+  だけが分かります。
   規則はフィードが送った値で確かめ、そこから求めた値は使いません。取得した時刻はファイルの更新日時で、
   スナップショットが 1 つなら `--fetched-at` でも指定できます。読めないスナップショットがあると、終了コード 2 で
   止まります。
