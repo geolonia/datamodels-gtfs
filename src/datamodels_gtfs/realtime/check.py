@@ -5,6 +5,10 @@ ids missing from the static feed), with the rules that need the feed time or the
 
 - ``uncertain-passed``: uncertainty above 0 at a stop event whose time is before the feed time;
 - ``inconsistent-delay``: time is not the scheduled time + delay where an event gives both;
+- ``alert-old``: an alert whose every active period ended more than a week before the feed time
+  (p.124-125; decided 2026-12-04: an alert still going on, or without an end, is never old);
+- ``trip-dropped``: over consecutive snapshots with trip updates, a trip leaves the feed before 1 minute
+  after its arrival at the last stop (p.128);
 - ``stale`` and ``header.timestamp``: the header's timestamp is renewed at least every 10 minutes, even
   when nothing changes (p.124-125), measured against when the snapshot was fetched. The rule that the
   content is refreshed every 30 seconds cannot be seen in one snapshot: an unchanged feed keeps its
@@ -15,18 +19,26 @@ from __future__ import annotations
 
 import datetime
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from itertools import pairwise
+from urllib.parse import unquote
 
 from ..feed import Feed
 from ..problems import Problem, Problems
 from . import FeedUnreadable, convert
 from .context import JST, iso_time
 from .proto import parse
+from .timetable import Timetable, midnight, seconds
 
 # GTFS-JP: FeedHeader.timestamp is renewed within 10 minutes even when nothing changes (p.124-125).
 FRESH_SECONDS = 600
 # A feed made this long after it was fetched means a clock is wrong.
 CLOCK_SECONDS = 30
+# GTFS-JP: alerts older than a week are not served (p.124-125).
+ALERT_SECONDS = 7 * 86400
+# GTFS-JP: a TripUpdate stays in the feed until 1 minute after the arrival at the last stop (p.128).
+KEEP_SECONDS = 60
+NOT_RUNNING = ("CANCELED", "DELETED")
 
 
 @dataclass(frozen=True)
@@ -64,18 +76,115 @@ def check(snapshots: Iterable[Snapshot], feed_key: str, static: Feed | None = No
     """
     problems = problems if problems is not None else Problems()
     count = 0
+    runs: list[_Runs] = []  # the trip updates of each snapshot that has any
     for snapshot in snapshots:
         try:
-            count += sum(1 for _ in convert(snapshot.data, feed_key, static, problems=problems,
-                                            source=snapshot.source, rules=True))
+            entities = list(convert(snapshot.data, feed_key, static, problems=problems, source=snapshot.source,
+                                    rules=True))
         except FeedUnreadable as e:
             raise FeedUnreadable(f"{snapshot.source}: {e}") from e
-        _freshness(snapshot, problems)
+        count += len(entities)
+        message = parse(snapshot.data)
+        _freshness(snapshot, message.header, problems)
+        now = message.header.timestamp if message.header.HasField("timestamp") else snapshot.fetched_at
+        _alerts(snapshot, message, now, problems)
+        updates = {e["id"]: e for e in entities if e["type"] == "TripUpdate"}
+        # A snapshot of the trip update feed: it has trip updates, or nothing else (an empty feed). One with
+        # only vehicles or alerts is another feed, and is not compared.
+        if any(e.HasField("trip_update") for e in message.entity) or \
+                not any(e.HasField("vehicle") or e.HasField("alert") for e in message.entity):
+            runs.append(_Runs(snapshot.source, now, updates))
+    _dropped(sorted(runs, key=lambda r: r.time), feed_key, static, problems)
     return count
 
 
-def _freshness(snapshot: Snapshot, problems: Problems) -> None:
-    header = parse(snapshot.data).header
+@dataclass
+class _Runs:
+    source: str
+    time: int  # the feed time: header.timestamp, or the fetch time without one
+    updates: dict[str, dict] = field(default_factory=dict)  # TripUpdate id → key-values entity
+
+
+def _alerts(snapshot: Snapshot, message, now: int, problems: Problems) -> None:
+    for feed_entity in message.entity:
+        if not feed_entity.HasField("alert") or feed_entity.is_deleted:
+            continue
+        periods = feed_entity.alert.active_period
+        if not periods or not all(p.HasField("end") for p in periods):
+            continue  # going on, or without an end: never old
+        end = max(p.end for p in periods)
+        if now - end > ALERT_SECONDS:
+            ended = iso_time(end) or str(end)
+            problems.add(Problem("alert-old", f"the alert ended at {ended}, more than a week before the feed time; "
+                                 "GTFS-JP does not serve alerts older than a week",
+                                 f"お知らせは {ended} に終わり、フィードの時刻の 1 週間より前です。GTFS-JP では "
+                                 "1 週間より古いお知らせは出しません",
+                                 file=snapshot.source, column=f"entity {feed_entity.id}: alert.active_period"))
+
+
+def _dropped(runs: list[_Runs], feed_key: str, static: Feed | None, problems: Problems) -> None:
+    """Trips that leave the feed before 1 minute after their arrival at the last stop."""
+    if len(runs) < 2:
+        return
+    ends = _Ends(feed_key, static)
+    for before, after in pairwise(runs):
+        for run_id, entity in before.updates.items():
+            if run_id in after.updates or entity.get("scheduleRelationship") in NOT_RUNNING:
+                continue
+            end = ends.arrival(run_id, entity)
+            if end is None or after.time >= end + KEEP_SECONDS:
+                continue
+            gone, arrives = iso_time(after.time) or str(after.time), iso_time(end) or str(end)
+            problems.add(Problem("trip-dropped", f"the trip is not in the feed at {gone}, though it arrives at its "
+                                 f"last stop at {arrives} (in {before.source}); GTFS-JP keeps it until 1 minute after "
+                                 "that", f"便が {gone} のフィードにありません。終点に着くのは {arrives} です"
+                                 f"（{before.source} による）。GTFS-JP では、その 1 分後までフィードに残します",
+                                 file=after.source, column=run_id))
+
+
+class _Ends:
+    """When a run arrives at its last stop: the update's own time there, or the timetable's plus the delay."""
+
+    def __init__(self, feed_key: str, static: Feed | None):
+        self.prefix = f"urn:ngsi-ld:TripUpdate:{feed_key}:"
+        self.timetable = Timetable(static) if static is not None else None
+        self._frequencies: set[str] | None = None
+
+    def arrival(self, run_id: str, entity: dict) -> int | None:
+        updates = entity.get("stopTimeUpdates") or []
+        if not updates or self.timetable is None or "trip" not in entity:
+            return None  # without the timetable, the last stop is not known
+        trip_id = unquote(entity["trip"].rsplit(":", 1)[1])
+        stops = self.timetable.stops(trip_id)
+        if not stops or entity.get("scheduleRelationship") in ("NEW", "REPLACEMENT", "ADDED"):
+            return None  # its own stops: the timetable does not say where it ends
+        last = updates[-1]
+        event = last.get("arrival") or last.get("departure") or {}
+        if last["stopSequence"] == max(stops):
+            return _posix(event.get("time"))
+        scheduled = stops[max(stops)].arrival
+        delay = event.get("delay", entity.get("delay"))
+        if scheduled is None or delay is None:
+            return None
+        parts = run_id[len(self.prefix):].split(":")  # trip_id, service day[, HH, MM, SS]
+        try:
+            day = datetime.date.fromisoformat(parts[1])
+        except (IndexError, ValueError):
+            return None
+        shift = 0
+        if len(parts) == 5:  # a run of a trip in frequencies.txt: offset from the timetable's first departure
+            origin = self.timetable.first_departure(trip_id)
+            if origin is None:
+                return None
+            shift = seconds(":".join(parts[2:])) - origin
+        return midnight(day) + scheduled + shift + delay  # GTFS-RT: a delay holds on to the following stops
+
+
+def _posix(text: str | None) -> int | None:
+    return int(datetime.datetime.fromisoformat(text).timestamp()) if text else None
+
+
+def _freshness(snapshot: Snapshot, header, problems: Problems) -> None:
     if not header.HasField("timestamp"):
         problems.add(Problem("required-missing", "header.timestamp is required: when the feed was made",
                              "header.timestamp は必須です。フィードを作った時刻です",

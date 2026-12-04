@@ -137,3 +137,86 @@ def test_fetched_at_errors(capsys):
     assert main(["check", pb, "--feed-key", TOEI, "--fetched-at", "abc"]) == 2
     assert "--fetched-at: 'abc'" in capsys.readouterr().err
     assert main(["check", pb, pb, "--feed-key", TOEI, "--fetched-at", ""]) == 2  # given, though empty
+
+
+# Alerts older than a week, trips that leave the feed too early
+
+def alert_feed(*periods, header_time=EXAMPLE_TIME) -> bytes:
+    from datamodels_gtfs.realtime.proto import feed_message_class
+
+    message = feed_message_class()()
+    message.header.gtfs_realtime_version = "2.0"
+    message.header.incrementality = 0
+    message.header.timestamp = header_time
+    for i, (start, end) in enumerate(periods):
+        entity = message.entity.add()
+        entity.id = f"a{i}"
+        alert = entity.alert
+        alert.cause, alert.effect = 1, 1
+        alert.informed_entity.add().route_id = "2"
+        alert.header_text.translation.add(text="お知らせ", language="ja")
+        alert.description_text.translation.add(text="お知らせ", language="ja")
+        if start is not None or end is not None:
+            period = alert.active_period.add()
+            if start is not None:
+                period.start = start
+            if end is not None:
+                period.end = end
+    return message.SerializeToString()
+
+
+def test_alert_old():
+    week = 7 * 86400
+    data = alert_feed((None, EXAMPLE_TIME - week - 1),  # ended over a week ago
+                      (None, EXAMPLE_TIME - week),  # exactly a week: not older
+                      (EXAMPLE_TIME - 30 * 86400, None),  # started a month ago, going on
+                      (None, None))  # no period: always
+    _, problems = checked(data)
+    assert [(p.code, p.column) for p in problems] == [("alert-old", "entity a0: alert.active_period")]
+
+
+def moved(tu, days):
+    """The catalog's example, ``days`` later (another run of the trip)."""
+    example(tu)
+    tu.trip.start_date = f"202607{15 + days}"
+    tu.timestamp = EXAMPLE_TIME + days * 86400
+    for update in tu.stop_time_update:
+        for event in (update.arrival, update.departure):
+            event.time += days * 86400
+
+
+def snapshots(make_feed, *feeds):
+    problems = Problems()
+    with Feed(make_feed(STATIC)) as f:
+        check([Snapshot(data, EXAMPLE_TIME + i, f"s{i}.pb") for i, data in enumerate(feeds)], KEY, f, problems)
+    return [(p.code, p.file, p.column) for p in problems if p.code == "trip-dropped"]
+
+
+def test_trip_dropped(make_feed):
+    def last_stop_only(tu):  # stop 6 is the last: there at 08:23:05 by its own time
+        example(tu)
+        del tu.stop_time_update[0]
+
+    def early_stop_only(tu):  # stop 5 only, 110 s late: at the last stop (08:21) at 08:22:50, as the delay holds
+        example(tu)
+        del tu.stop_time_update[1]
+
+    run = "urn:ngsi-ld:TripUpdate:" + KEY + ":weekday_0805_2:2026-07-15"
+    by_own_time = feed(("a", last_stop_only), header_time=EXAMPLE_TIME)
+    by_delay = feed(("a", early_stop_only), header_time=EXAMPLE_TIME)
+    at = {s: feed(header_time=EXAMPLE_TIME + s) for s in (60, 74, 75)}  # 08:23:35, 08:23:49, 08:23:50
+    assert snapshots(make_feed, by_own_time, at[60]) == [("trip-dropped", "s1.pb", run)]  # before 08:24:05
+    assert snapshots(make_feed, by_delay, at[74]) == [("trip-dropped", "s1.pb", run)]  # before 08:23:50
+    assert snapshots(make_feed, by_delay, at[75]) == []  # 1 minute after 08:22:50 is over
+    alerts_only = alert_feed((None, None), header_time=EXAMPLE_TIME + 10)  # another feed: not compared
+    assert snapshots(make_feed, by_own_time, alerts_only) == []
+    assert snapshots(make_feed, by_own_time, alerts_only, by_own_time) == []  # still there in the next one
+
+    def canceled(tu):
+        last_stop_only(tu)
+        tu.trip.schedule_relationship = 3
+
+    assert snapshots(make_feed, feed(("a", canceled), header_time=EXAMPLE_TIME), at[60]) == []
+    problems = Problems()  # without the timetable, the last stop is not known
+    check([Snapshot(by_own_time, EXAMPLE_TIME, "s0.pb"), Snapshot(at[60], EXAMPLE_TIME, "s1.pb")], KEY, None, problems)
+    assert "trip-dropped" not in {p.code for p in problems}
