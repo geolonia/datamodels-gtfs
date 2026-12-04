@@ -1,0 +1,85 @@
+"""``datamodels-gtfs check``: the GTFS-JP Part 2 rules a JSON Schema cannot check, over saved snapshots.
+
+Each snapshot is converted as by ``datamodels-gtfs realtime`` (so its problems are reported too, such as
+ids missing from the static feed), with the rules that need the feed time or the timetable turned on:
+
+- ``uncertain-passed``: uncertainty above 0 at a stop event whose time is before the feed time;
+- ``inconsistent-delay``: time is not the scheduled time + delay where an event gives both;
+- ``stale`` and ``header.timestamp``: the feed is refreshed within 30 seconds, measured against when the
+  snapshot was fetched.
+"""
+
+from __future__ import annotations
+
+import datetime
+from collections.abc import Iterable
+from dataclasses import dataclass
+
+from ..feed import Feed
+from ..problems import Problem, Problems
+from . import FeedUnreadable, convert
+from .context import JST, iso_time
+from .proto import parse
+
+# GTFS-JP: a feed is refreshed at least every 30 seconds.
+FRESH_SECONDS = 30
+
+
+@dataclass(frozen=True)
+class Snapshot:
+    """One fetch of a feed: its bytes, when it was fetched (POSIX seconds) and its file name."""
+
+    data: bytes
+    fetched_at: int
+    source: str
+
+
+def parse_time(text: str) -> int:
+    """POSIX seconds of ``text``: an ISO 8601 date-time (JST when it has no offset) or POSIX seconds."""
+    text = text.strip()
+    if text.isdigit():
+        return int(text)
+    when = datetime.datetime.fromisoformat(text.replace("Z", "+00:00"))  # 3.10 does not read Z
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=JST)
+    return int(when.timestamp())
+
+
+def check(snapshots: Iterable[Snapshot], feed_key: str, static: Feed | None = None,
+          problems: Problems | None = None) -> int:
+    """Check each snapshot; problems are appended to ``problems``. Returns the number of entities read.
+
+    Raises FeedUnreadable for bytes that are not a feed, as ``convert`` does.
+    """
+    problems = problems if problems is not None else Problems()
+    count = 0
+    for snapshot in snapshots:
+        try:
+            count += sum(1 for _ in convert(snapshot.data, feed_key, static, problems=problems,
+                                            source=snapshot.source, rules=True))
+        except FeedUnreadable as e:
+            raise FeedUnreadable(f"{snapshot.source}: {e}") from e
+        _freshness(snapshot, problems)
+    return count
+
+
+def _freshness(snapshot: Snapshot, problems: Problems) -> None:
+    header = parse(snapshot.data).header
+    if not header.HasField("timestamp"):
+        problems.add(Problem("required-missing", "header.timestamp is required: when the feed was made",
+                             "header.timestamp は必須です。フィードを作った時刻です",
+                             file=snapshot.source, column="header.timestamp"))
+        return
+    made, fetched = iso_time(header.timestamp), iso_time(snapshot.fetched_at)
+    age = snapshot.fetched_at - header.timestamp
+    if age > FRESH_SECONDS:
+        problems.add(Problem("stale", f"the feed was made at {made}, {age} s before it was fetched at {fetched}; "
+                             f"GTFS-JP refreshes it at least every {FRESH_SECONDS} s",
+                             f"フィードは {made} に作られ、取得した {fetched} の {age} 秒前です。GTFS-JP では "
+                             f"{FRESH_SECONDS} 秒以内に更新します",
+                             file=snapshot.source, column="header.timestamp", level="warning"))
+    elif age < -FRESH_SECONDS:
+        problems.add(Problem("out-of-range", f"the feed was made at {made}, {-age} s after it was fetched at "
+                             f"{fetched}; a clock is wrong", f"フィードは {made} に作られ、取得した {fetched} "
+                             f"の {-age} 秒後です。どちらかの時計がずれています",
+                             file=snapshot.source, column="header.timestamp", level="warning"))

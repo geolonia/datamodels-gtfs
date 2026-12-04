@@ -1,4 +1,4 @@
-"""Command line: ``datamodels-gtfs static``, ``realtime`` and ``validate``."""
+"""Command line: ``datamodels-gtfs static``, ``realtime``, ``check`` and ``validate``."""
 
 from __future__ import annotations
 
@@ -61,6 +61,17 @@ def _parser() -> argparse.ArgumentParser:
     r.add_argument("--normalized", action="store_true", help="normalized form, with observedAt / 正規化形式で出力")
     r.add_argument("-o", "--output", help="JSON Lines file (default: standard output) / 出力ファイル")
     r.add_argument("--problems-json", help="also write the problems as JSON / 問題を JSON でも書く")
+
+    c = sub.add_parser("check", help="check GTFS Realtime snapshots against GTFS-JP / "
+                       "GTFS Realtime を GTFS-JP で検査")
+    c.add_argument("feeds", nargs="+", metavar="feed",
+                   help="saved GTFS Realtime snapshots (.pb), in the order they were fetched / "
+                   "保存したスナップショット（取得した順）")
+    c.add_argument("--feed-key", required=True, help="feed key of the static feed / 静的フィードのキー")
+    c.add_argument("--static", help="the GTFS-JP feed it belongs to (zip or folder) / 対応する GTFS-JP フィード")
+    c.add_argument("--fetched-at", help="when the snapshot was fetched: ISO 8601 (JST without an offset) or POSIX "
+                   "seconds; one snapshot only (default: the file's modification time) / 取得した日時")
+    c.add_argument("--problems-json", help="also write the problems as JSON / 問題を JSON でも書く")
 
     v = sub.add_parser("validate", help="validate entities against the published schemas / スキーマで検証")
     v.add_argument("input", help="JSON Lines file, or - for standard input / JSON Lines ファイル")
@@ -181,6 +192,43 @@ def _realtime(args) -> int:
     return _finish(args, problems, count, status)
 
 
+def _check(args) -> int:
+    from contextlib import nullcontext
+
+    from .ids import check_feed_key
+    from .realtime import FeedUnreadable
+    from .realtime.check import Snapshot, check, parse_time
+    from .realtime.proto import ProtobufMissing
+
+    if args.fetched_at and len(args.feeds) > 1:
+        print("--fetched-at is for one snapshot; with several, each file's modification time is used",
+              file=sys.stderr)
+        return 2
+    try:
+        check_feed_key(args.feed_key)
+        fetched_at = parse_time(args.fetched_at) if args.fetched_at else None
+        snapshots = []
+        for path in args.feeds:
+            with open(path, "rb") as f:
+                snapshots.append(Snapshot(f.read(), fetched_at if fetched_at is not None
+                                          else int(os.stat(path).st_mtime), os.path.basename(path)))
+        static = Feed(args.static) if args.static else None
+    except (ValueError, OSError) as e:
+        print(e, file=sys.stderr)
+        return 2
+    problems = Problems()
+    try:
+        with static if static is not None else nullcontext():
+            count = check(snapshots, args.feed_key, static, problems)
+    except (FeedUnreadable, ProtobufMissing) as e:
+        print(e, file=sys.stderr)
+        return 2
+    except FeedError as e:
+        problems.add(e.problem)
+        return _finish(args, problems, 0, 2)
+    return _finish(args, problems, count, 1 if problems.errors else 0)
+
+
 def _validate(args) -> int:
     from .validate import SchemaStore, ToolError, errors
 
@@ -227,6 +275,8 @@ def main(argv: list[str] | None = None) -> int:
         return _static(args)
     if args.command == "realtime":
         return _realtime(args)
+    if args.command == "check":
+        return _check(args)
     return _validate(args)
 
 

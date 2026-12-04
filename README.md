@@ -2,13 +2,14 @@
 
 Convert GTFS-JP feeds into the entities of the [datamodels.jp](https://datamodels.jp) `transit`
 subject (NGSI-LD, key-values or normalized), and GTFS Realtime feeds into TripUpdate,
-VehiclePosition and ServiceAlert entities. Planned next: checks of GTFS Realtime feeds against the
-GTFS-JP v4.0 Part 2 rules that a JSON Schema cannot check (not implemented yet).
+VehiclePosition and ServiceAlert entities. `check` tests saved GTFS Realtime snapshots against the
+GTFS-JP v4.0 Part 2 rules that a JSON Schema cannot check (the first rules; more follow).
 
 GTFS-JP のフィードを [datamodels.jp](https://datamodels.jp) の `transit` 分野のエンティティ
 （NGSI-LD、キー・バリュー形式と正規化形式）に、GTFS Realtime のフィードを TripUpdate、
-VehiclePosition、ServiceAlert のエンティティに変換するツールです。JSON Schema では確かめられない
-GTFS-JP 第4.0版 第2部の規則による GTFS Realtime フィードの検査は、これから作ります（まだありません）。
+VehiclePosition、ServiceAlert のエンティティに変換するツールです。`check` は、保存した GTFS Realtime の
+スナップショットを、JSON Schema では確かめられない GTFS-JP 第4.0版 第2部の規則で検査します（最初の規則。
+ほかの規則も続けて加えます）。
 
 > **Status: early development.** Converted so far: `feed_info.txt` → FeedInfo, `agency.txt` → Agency,
 > `stops.txt` → Stop, `routes.txt` → Route, `shapes.txt` → Shape, `calendar.txt` → Calendar,
@@ -104,6 +105,13 @@ datamodels-gtfs validate entities.jsonl
   A run is told apart by its start time only for a trip in frequencies.txt, which needs `--static`:
   without it, a vehicle or trip update with a `start_time` but no `vehicle.id` (for a VehiclePosition)
   is reported and skipped. Problems name the feed entity and the field.
+- `check FEED.pb…` reads saved snapshots of a GTFS Realtime feed and writes only problems, with the
+  exit codes of `realtime`. Each snapshot gets the problems of `realtime` (with `--static`, such as
+  trips missing from the static feed) and these GTFS-JP rules: `uncertainty` is 0 at a stop whose
+  time is before the feed time (`uncertain-passed`); where a stop event gives both, `time` is the
+  scheduled time + `delay` (`inconsistent-delay`, with `--static`); the feed is no older than 30 s
+  when fetched (`stale`, a warning). The fetch time is the file's modification time, or
+  `--fetched-at` for a single snapshot.
 - `validate` checks each entity against `https://datamodels.jp/schema/transit/<Type>/v1.json`:
   exit 1 when an entity does not match, 2 when the input or a schema cannot be read.
 
@@ -153,6 +161,12 @@ datamodels-gtfs validate entities.jsonl
   frequencies.txt の便だけで、それには `--static` が必要なため、
   `--static` が無いときに `start_time` のある運行（VehiclePosition では `vehicle.id` の無い車両）は、
   報告して使いません。問題はフィードのエンティティと項目で示します。
+- `check FEED.pb…` は、保存した GTFS Realtime フィードのスナップショットを読み、問題だけを書きます。終了コードは
+  `realtime` と同じです。各スナップショットに、`realtime` の問題（`--static` があれば、静的フィードに無い便など）と、
+  次の GTFS-JP の規則を当てはめます。時刻がフィードの時刻より前の停留所では `uncertainty` が 0
+  （`uncertain-passed`）。停車イベントに両方あるときは `time` = 予定時刻 + `delay`（`inconsistent-delay`、
+  `--static` が必要）。取得したとき、フィードが 30 秒より古くない（`stale`、警告）。取得した時刻はファイルの
+  更新日時で、スナップショットが 1 つなら `--fetched-at` でも指定できます。
 - `validate` は、各エンティティを `https://datamodels.jp/schema/transit/<型>/v1.json` で検証します。
   合わないエンティティがあれば 1、入力やスキーマを読めなければ 2 で終わります。
 

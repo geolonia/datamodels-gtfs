@@ -108,7 +108,7 @@ def _entity(ctx: Context, tu, where: str, header_time: int | None) -> dict | Non
                         f"{run.relationship} の便は運行しないため、stop_time_update はありません。書きません",
                         level="warning")
     else:
-        updates = _stop_time_updates(ctx, tu, where, run, gtfs_id[1])
+        updates = _stop_time_updates(ctx, tu, where, run, gtfs_id[1], timestamp or header_time)
     if updates:
         entity["stopTimeUpdates"] = updates
     elif run.relationship not in NO_STOPS:
@@ -140,7 +140,7 @@ def _first_time(tu) -> int | None:
     return None
 
 
-def _stop_time_updates(ctx: Context, tu, where: str, run, service_day: str) -> list[dict]:
+def _stop_time_updates(ctx: Context, tu, where: str, run, service_day: str, now: int | None) -> list[dict]:
     # NEW and REPLACEMENT trips have their own schedule (scheduled_time), not stop_times.txt's; ADDED
     # trips are not in it either.
     own_stops = run.relationship in OWN_STOPS
@@ -158,6 +158,7 @@ def _stop_time_updates(ctx: Context, tu, where: str, run, service_day: str) -> l
     missing: Counter[str] = Counter()  # field → events without it
     derived: Counter[str] = Counter()  # field → events where it was worked out
     why: set[str] = set()  # "unscheduled": one of delay and time, no scheduled time; "neither": both missing
+    rules: Counter[str] = Counter()  # check's rules (ctx.rules): "passed", "inconsistent" → stop events
     out: list[dict] = []
     for index, update in enumerate(tu.stop_time_update):
         here = f"{where}: trip_update.stop_time_update[{index}]"
@@ -218,7 +219,8 @@ def _stop_time_updates(ctx: Context, tu, where: str, run, service_day: str) -> l
                 continue
             planned = getattr(scheduled, name) if scheduled is not None and timed else None
             event = _event(ctx, f"{here}.{name}", getattr(update, name),
-                           None if planned is None else base + planned + shift, own_stops, missing, derived, why)
+                           None if planned is None else base + planned + shift, own_stops, missing, derived, why,
+                           now, rules)
             if event:
                 item[name] = event
         out.append(item)
@@ -255,6 +257,19 @@ def _stop_time_updates(ctx: Context, tu, where: str, run, service_day: str) -> l
                     f"the feed leaves out {fields}, which GTFS-JP requires{why_en}",
                     f"GTFS-JP で必須の {fields_ja} がフィードにありません{why_ja}")
 
+    if rules["passed"]:
+        ctx.problem(f"{where}: trip_update.stop_time_update", "uncertain-passed",
+                    f"uncertainty is above 0 at {rules['passed']} stop events whose time is before the feed time; "
+                    "GTFS-JP sets it to 0 once the stop is passed",
+                    f"時刻がフィードの時刻より前の {rules['passed']} か所の停車イベントで uncertainty が 0 より大きい"
+                    "値です。GTFS-JP では、通過した停留所の uncertainty は 0 です")
+    if rules["inconsistent"]:
+        ctx.problem(f"{where}: trip_update.stop_time_update", "inconsistent-delay",
+                    f"time is not the scheduled time + delay at {rules['inconsistent']} stop events that give both; "
+                    "GTFS-JP defines time as the scheduled time + delay",
+                    f"両方のある {rules['inconsistent']} か所の停車イベントで、time が予定時刻 + delay と違います。"
+                    "GTFS-JP では time = 予定時刻 + delay です")
+
     ordered_out = sorted(out, key=lambda item: item["stopSequence"])
     if ordered_out != out:
         ctx.problem(f"{where}: trip_update.stop_time_update", "not-sorted",
@@ -272,7 +287,8 @@ def _stop_time_updates(ctx: Context, tu, where: str, run, service_day: str) -> l
 
 
 def _event(ctx: Context, where: str, event, scheduled: int | None, own_stops: bool,
-           missing: Counter, derived: Counter, why: set[str]) -> dict:
+           missing: Counter, derived: Counter, why: set[str], now: int | None = None,
+           rules: Counter | None = None) -> dict:
     """A StopTimeEvent: delay and time (one worked out from the other with ``scheduled``), uncertainty."""
     out: dict = {}
     reported = set()  # fields left out with a problem of their own
@@ -297,6 +313,9 @@ def _event(ctx: Context, where: str, event, scheduled: int | None, own_stops: bo
                     f"time {time} は日時として書けない値です。書きません")
         time = None
         reported.add("time")
+    if ctx.rules and rules is not None:
+        if delay is not None and time is not None and scheduled is not None and time != scheduled + delay:
+            rules["inconsistent"] += 1  # both sent: the feed contradicts itself or the timetable
     if scheduled is not None:
         if delay is None and time is not None:
             delay = time - scheduled
@@ -313,6 +332,9 @@ def _event(ctx: Context, where: str, event, scheduled: int | None, own_stops: bo
         out["delay"] = delay
     if time is not None:
         out["time"] = iso_time(time)
+    if ctx.rules and rules is not None and now is not None and time is not None and time < now \
+            and event.HasField("uncertainty") and event.uncertainty > 0:
+        rules["passed"] += 1
     if event.HasField("uncertainty"):
         if event.uncertainty >= 0:
             out["uncertainty"] = event.uncertainty
