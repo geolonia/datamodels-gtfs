@@ -202,9 +202,9 @@ def moved(tu, days):
             event.time += days * 86400
 
 
-def snapshots(make_feed, *feeds):
+def snapshots(make_feed, *feeds, static=STATIC):
     problems = Problems()
-    with Feed(make_feed(STATIC)) as f:
+    with Feed(make_feed(static)) as f:
         check([Snapshot(data, EXAMPLE_TIME + i, f"s{i}.pb") for i, data in enumerate(feeds)], KEY, f, problems)
     return [(p.code, p.file, p.column) for p in problems if p.code == "trip-dropped"]
 
@@ -214,7 +214,7 @@ def test_trip_dropped(make_feed):
         example(tu)
         del tu.stop_time_update[0]
 
-    def early_stop_only(tu):  # stop 5 only, 110 s late: at the last stop (08:21) at 08:22:50, as the delay holds
+    def early_stop_only(tu):  # stop 5 only, left 115 s late: at the last stop (08:21) at 08:22:55, as the delay holds
         example(tu)
         del tu.stop_time_update[1]
 
@@ -226,10 +226,10 @@ def test_trip_dropped(make_feed):
         tu.trip.trip_id = "late"
         tu.trip.start_date = "20260714"
 
-    at = {s: feed(("o", other), header_time=EXAMPLE_TIME + s) for s in (60, 74, 75)}  # 08:23:35, :49, :50
+    at = {s: feed(("o", other), header_time=EXAMPLE_TIME + s) for s in (60, 79, 80)}  # 08:23:35, :54, :55
     assert snapshots(make_feed, by_own_time, at[60]) == [("trip-dropped", "s1.pb", run)]  # before 08:24:05
-    assert snapshots(make_feed, by_delay, at[74]) == [("trip-dropped", "s1.pb", run)]  # before 08:23:50
-    assert snapshots(make_feed, by_delay, at[75]) == []  # 1 minute after 08:22:50 is over
+    assert snapshots(make_feed, by_delay, at[79]) == [("trip-dropped", "s1.pb", run)]  # before 08:23:55
+    assert snapshots(make_feed, by_delay, at[80]) == []  # 1 minute after 08:22:55 is over
     alerts_only = alert_feed((None, None), header_time=EXAMPLE_TIME + 10)  # another feed: not compared
     assert snapshots(make_feed, by_own_time, alerts_only) == []
     assert snapshots(make_feed, by_own_time, alerts_only, by_own_time) == []  # still there in the next one
@@ -249,3 +249,42 @@ def test_trip_dropped(make_feed):
     problems = Problems()  # without the timetable, the last stop is not known
     check([Snapshot(by_own_time, EXAMPLE_TIME, "s0.pb"), Snapshot(at[60], EXAMPLE_TIME, "s1.pb")], KEY, None, problems)
     assert "trip-dropped" not in {p.code for p in problems}
+
+
+def test_trip_dropped_coderabbit(make_feed):
+    """From the CodeRabbit review of the trip-dropped rule."""
+    from .test_tripupdate import stop
+
+    def f1(start, stop_time):  # a run of F1 (frequencies.txt, every 10 minutes), on time at its first stop
+        def fill(tu):
+            tu.trip.trip_id, tu.trip.start_date, tu.trip.start_time = "F1", "20260715", start
+            stop(tu, 1, {"delay": 0, "time": stop_time}, {"delay": 0, "time": stop_time})
+        return fill
+
+    at_0800, at_0810 = EXAMPLE_TIME - 1355, EXAMPLE_TIME - 755  # 08:22:35 - 22:35, - 12:35
+    both = feed(("a", f1("08:00:00", at_0800)), ("b", f1("08:10:00", at_0810)), header_time=at_0800 + 120)
+    later = feed(("b", f1("08:10:00", at_0810)), header_time=at_0800 + 180)  # 08:03: the 08:00 run is gone
+    run_0800 = "urn:ngsi-ld:TripUpdate:" + KEY + ":F1:2026-07-15:08:00:00"
+    # the 08:10 run of the same trip does not hide it: it arrives at 08:05
+    assert snapshots(make_feed, both, later) == [("trip-dropped", "s1.pb", run_0800)]
+
+    three_stops = dict(STATIC, **{"stop_times.txt": STATIC["stop_times.txt"]
+                                  + "weekday_0805_2,08:25:00,08:25:00,12_2,7\n"})
+    gone = feed(("o", lambda tu: (example(tu), setattr(tu.trip, "trip_id", "late"))), header_time=EXAMPLE_TIME + 60)
+    run_0805 = "urn:ngsi-ld:TripUpdate:" + KEY + ":weekday_0805_2:2026-07-15"
+
+    def skipped(tu):  # left stop 5 115 s late, skips stop 6: at stop 7 at 08:26:55
+        example(tu)
+        del tu.stop_time_update[1]
+        stop(tu, 6, relationship=1)
+
+    by_skipped = feed(("a", skipped), header_time=EXAMPLE_TIME)
+    assert snapshots(make_feed, by_skipped, gone, static=three_stops) == [("trip-dropped", "s1.pb", run_0805)]
+
+    def no_data(tu):  # no data from stop 6: the trip's delay does not hold after it
+        skipped(tu)
+        tu.stop_time_update[1].schedule_relationship = 2
+        tu.delay = 600
+
+    by_no_data = feed(("a", no_data), header_time=EXAMPLE_TIME)
+    assert snapshots(make_feed, by_no_data, gone, static=three_stops) == []

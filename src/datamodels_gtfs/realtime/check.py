@@ -91,10 +91,10 @@ def check(snapshots: Iterable[Snapshot], feed_key: str, static: Feed | None = No
         updates = {e["id"]: e for e in entities if e["type"] == "TripUpdate"}
         # Only snapshots with trip updates are compared: an empty one may be of any feed (an alert feed
         # without alerts), and one with only vehicles or alerts is another feed.
-        trip_ids = {e.trip_update.trip.trip_id for e in message.entity
-                    if e.HasField("trip_update") and not e.is_deleted}
-        if trip_ids or any(e.HasField("trip_update") for e in message.entity):
-            runs.append(_Runs(snapshot.source, now, updates, trip_ids))
+        trips = [_Trip.of(e.trip_update.trip) for e in message.entity
+                 if e.HasField("trip_update") and not e.is_deleted]
+        if trips or any(e.HasField("trip_update") for e in message.entity):
+            runs.append(_Runs(snapshot.source, now, updates, trips))
     _dropped(sorted(runs, key=lambda r: r.time), feed_key, static, problems)
     return count
 
@@ -104,7 +104,34 @@ class _Runs:
     source: str
     time: int  # the feed time: header.timestamp, or the fetch time without one
     updates: dict[str, dict] = field(default_factory=dict)  # TripUpdate id → key-values entity
-    trip_ids: set[str] = field(default_factory=set)  # every trip_id in the feed, converted or not
+    trips: list[_Trip] = field(default_factory=list)  # every trip in the feed, converted or not
+
+
+@dataclass(frozen=True)
+class _Trip:
+    """What a TripDescriptor or a TripUpdate id says of its run; None where it says nothing (or nothing valid)."""
+
+    trip_id: str
+    day: str | None = None  # YYYY-MM-DD
+    start: int | None = None  # start time, in seconds from the start of the service day
+
+    @classmethod
+    def of(cls, trip) -> _Trip:
+        day = trip.start_date
+        day = f"{day[:4]}-{day[4:6]}-{day[6:]}" if len(day) == 8 and day.isdigit() else None
+        return cls(trip.trip_id, day, seconds(trip.start_time))
+
+    @classmethod
+    def key(cls, run_id: str, prefix: str) -> _Trip:
+        parts = run_id[len(prefix):].split(":")  # trip_id, service day[, HH, MM, SS]
+        start = seconds(":".join(parts[2:])) if len(parts) == 5 else None
+        return cls(unquote(parts[0]), parts[1] if len(parts) > 1 else None, start)
+
+    def may_be(self, run: _Trip) -> bool:
+        """Whether this descriptor may stand for ``run``: the same trip, and no day or start time that differ."""
+        return (self.trip_id == run.trip_id
+                and (self.day is None or run.day is None or self.day == run.day)
+                and (self.start is None or run.start is None or self.start == run.start))
 
 
 def _alerts(snapshot: Snapshot, message, now: int, problems: Problems) -> None:
@@ -135,7 +162,7 @@ def _dropped(runs: list[_Runs], feed_key: str, static: Feed | None, problems: Pr
         for run_id, entity in before.updates.items():
             if run_id in after.updates or entity.get("scheduleRelationship") in NOT_RUNNING:
                 continue
-            if "trip" in entity and ends.trip_id(entity) in after.trip_ids:
+            if ends.still_there(run_id, after):
                 continue  # still in the feed, though not converted there (an id it cannot resolve)
             end = ends.arrival(run_id, entity)
             if end is None or after.time >= end + KEEP_SECONDS:
@@ -156,6 +183,12 @@ class _Ends:
         self.timetable = Timetable(static) if static is not None else None
         self._frequencies: set[str] | None = None
 
+    def still_there(self, run_id: str, after: _Runs) -> bool:
+        """Whether a trip in ``after`` that was not converted may be this run: one that may be no other."""
+        run = _Trip.key(run_id, self.prefix)
+        others = [_Trip.key(i, self.prefix) for i in after.updates]
+        return any(trip.may_be(run) and not any(trip.may_be(other) for other in others) for trip in after.trips)
+
     @staticmethod
     def trip_id(entity: dict) -> str:
         return unquote(entity["trip"].rsplit(":", 1)[1])
@@ -169,11 +202,10 @@ class _Ends:
         if not stops or entity.get("scheduleRelationship") in ("NEW", "REPLACEMENT", "ADDED"):
             return None  # its own stops: the timetable does not say where it ends
         last = updates[-1]
-        event = last.get("arrival") or last.get("departure") or {}
         if last["stopSequence"] == max(stops):
-            return _posix(event.get("time"))
+            return _posix((last.get("arrival") or last.get("departure") or {}).get("time"))
         scheduled = stops[max(stops)].arrival
-        delay = event.get("delay", entity.get("delay"))
+        delay = _delay(entity, updates)
         if scheduled is None or delay is None:
             return None
         parts = run_id[len(self.prefix):].split(":")  # trip_id, service day[, HH, MM, SS]
@@ -188,6 +220,22 @@ class _Ends:
                 return None
             shift = seconds(":".join(parts[2:])) - origin
         return midnight(day) + scheduled + shift + delay  # GTFS-RT: a delay holds on to the following stops
+
+
+def _delay(entity: dict, updates: list[dict]) -> int | None:
+    """The delay that holds after the last update (GTFS Realtime): the trip's, then each stop's in turn.
+
+    A stop without times (SKIPPED) keeps the delay before it; a NO_DATA stop leaves it unknown.
+    """
+    delay = entity.get("delay")
+    for update in updates:
+        if update.get("stopScheduleRelationship") == "NO_DATA":
+            delay = None
+            continue
+        event = update.get("departure") or update.get("arrival") or {}
+        if "delay" in event:
+            delay = event["delay"]
+    return delay
 
 
 def _posix(text: str | None) -> int | None:
