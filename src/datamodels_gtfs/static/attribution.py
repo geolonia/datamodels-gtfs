@@ -57,7 +57,7 @@ def convert(ctx: Context) -> Iterator[dict]:
         attribution_id = row.get("attribution_id")
         gtfs_id = attribution_id or key_hash(tuple(row.get(column) or "" for column in HASHED))
         if not ctx.unique(seen, gtfs_id, row, "attribution_id" if attribution_id else ", ".join(HASHED),
-                          hashed=attribution_id is None):
+                          hashed=not attribution_id):
             continue
         entity: dict = {"id": ctx.id(TYPE, gtfs_id), "type": TYPE}
         if attribution_id is not None:

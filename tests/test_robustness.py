@@ -272,8 +272,18 @@ def test_cli_output_not_a_regular_file(make_feed, tmp_path):
         fifo = tmp_path / "fifo"
         os.mkfifo(fifo)
         lines = []
-        reader = threading.Thread(target=lambda: lines.extend(open(fifo, encoding="utf-8")))
+
+        def read():
+            with open(fifo, encoding="utf-8") as f:
+                lines.extend(f)
+
+        reader = threading.Thread(target=read, daemon=True)  # daemon: a failed run must not hang pytest
         reader.start()
-        assert main(["static", str(path), "--feed-key", "k", "-o", str(fifo)]) == status
-        reader.join(5)
+        try:
+            assert main(["static", str(path), "--feed-key", "k", "-o", str(fifo)]) == status
+        finally:
+            if reader.is_alive():  # the run did not open the FIFO: release the reader
+                os.close(os.open(fifo, os.O_WRONLY | os.O_NONBLOCK))
+            reader.join(5)
+        assert not reader.is_alive()
         assert [json.loads(line)["type"] for line in lines] == ["Agency"]

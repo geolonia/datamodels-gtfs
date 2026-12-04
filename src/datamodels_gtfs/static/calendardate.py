@@ -29,7 +29,7 @@ def convert(ctx: Context) -> Iterator[dict]:
         if service_id is None or date is None:
             continue  # the id is made from both; reported above
         # The id is urn:ngsi-ld:CalendarDate:<feedKey>:<service_id>:<date> (notes.yaml).
-        if not ctx.unique(seen, (service_id, date), row, "service_id and date"):
+        if not ctx.unique(seen, (service_id, date), row, "service_id, date"):
             continue
         entity: dict = {"id": ctx.id(TYPE, service_id, date), "type": TYPE, "serviceId": service_id,
                         "date": date}

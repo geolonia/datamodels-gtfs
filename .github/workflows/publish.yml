@@ -52,12 +52,9 @@ jobs:
       - name: Lint
         run: uv run --locked ruff check .
 
-      # As in CI: the newest Python, then the oldest with the oldest allowed dependencies.
+      # Locked dependencies only in the job that builds the release; CI tests the lowest allowed ones.
       - name: Test
         run: uv run --locked pytest -q
-
-      - name: Test on Python 3.10 with the lowest dependencies
-        run: uv run --isolated --python 3.10 --resolution lowest-direct pytest -q
 
       - name: Build
         run: uv build

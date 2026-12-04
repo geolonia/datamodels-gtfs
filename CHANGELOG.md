@@ -6,11 +6,11 @@ All notable changes to `datamodels-gtfs`. The format follows [Keep a Changelog](
 
 ### Changed
 
-- A `duplicate-id` problem whose key is a hash (FareRule, Transfer, Attribution without attribution_id) names the hashed columns in its column, without "the hash of"; the message says "the hash of …" in English and "… のハッシュ" in Japanese. A duplicate shape point names its columns as `shape_id, shape_pt_sequence`.
+- A `duplicate-id` problem whose key is a hash (FareRule, Transfer, Attribution without attribution_id) names the hashed columns in its column, without "the hash of"; the message says "the hash of …" in English and "… のハッシュ" in Japanese. Keys of several columns are written the same way, without an English "and": `shape_id, shape_pt_sequence`, `trip_id, start_time` (Frequency), `service_id, date` (CalendarDate).
 
 ### Fixed
 
-- `-o` writes to an output that is not a regular file, such as `/dev/null`, `/dev/stdout` or a FIFO; before, it exited with 2, as no temporary file could be made next to it.
+- `-o` writes to an output that is not a regular file, such as `/dev/null`, `/dev/stdout` or a FIFO; before, it exited with 2 without write access to the output's folder, as the temporary file was made next to it.
 
 ## [0.1.0] - 2026-12-04
 
