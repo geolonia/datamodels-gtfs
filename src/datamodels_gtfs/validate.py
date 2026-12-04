@@ -139,6 +139,8 @@ def key_values(entity: dict) -> dict:
                     if member in value:
                         value = value[member]
                         break
+                if isinstance(value, dict) and value.get("@type") in ("Date", "DateTime") and "@value" in value:
+                    value = value["@value"]  # a typed date or date-time
             else:
                 value = unwrap({name: value})[name]
         out[name] = value
