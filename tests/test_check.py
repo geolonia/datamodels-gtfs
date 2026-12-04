@@ -102,6 +102,22 @@ def test_cli(tmp_path, capsys):
     assert "bad.pb: not a GTFS Realtime feed" in capsys.readouterr().err
 
 
+def test_cli_paths(tmp_path, capsys):
+    """From the CodeRabbit review: problems name the path as given; an unreadable file exits 2."""
+    from datamodels_gtfs.cli import main
+
+    pb = FIXTURES / "realtime" / "toei-train-trip-update.pb"
+    for day in ("day1", "day2"):
+        (tmp_path / day).mkdir()
+        (tmp_path / day / "feed.pb").write_bytes(pb.read_bytes())
+        os.utime(tmp_path / day / "feed.pb", (0, 0))
+    main(["check", str(tmp_path / "day1" / "feed.pb"), str(tmp_path / "day2" / "feed.pb"), "--feed-key", TOEI])
+    err = capsys.readouterr().err
+    assert str(tmp_path / "day1" / "feed.pb") in err and str(tmp_path / "day2" / "feed.pb") in err
+    assert main(["check", str(pb), str(tmp_path / "missing.pb"), "--feed-key", TOEI]) == 2
+    assert "missing.pb" in capsys.readouterr().err
+
+
 # From the self-review
 
 def test_only_sent_values_and_no_skipped_stops(make_feed):

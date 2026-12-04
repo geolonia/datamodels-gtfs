@@ -207,20 +207,22 @@ def _check(args) -> int:
     try:
         check_feed_key(args.feed_key)
         fetched_at = parse_time(args.fetched_at) if args.fetched_at is not None else None
-        snapshots = []
-        for path in args.feeds:
-            with open(path, "rb") as f:
-                snapshots.append(Snapshot(f.read(), fetched_at if fetched_at is not None
-                                          else int(os.stat(path).st_mtime), os.path.basename(path)))
         static = Feed(args.static) if args.static else None
     except (ValueError, OSError) as e:
         print(e, file=sys.stderr)
         return 2
+
+    def snapshots():  # one at a time: many snapshots would not fit in memory together
+        for path in args.feeds:
+            with open(path, "rb") as f:
+                when = fetched_at if fetched_at is not None else int(os.fstat(f.fileno()).st_mtime)
+                yield Snapshot(f.read(), when, path)  # the path as given: same file names in other folders
+
     problems = Problems()
     try:
         with static if static is not None else nullcontext():
-            count = check(snapshots, args.feed_key, static, problems)
-    except (FeedUnreadable, ProtobufMissing) as e:
+            count = check(snapshots(), args.feed_key, static, problems)
+    except (FeedUnreadable, ProtobufMissing, OSError) as e:
         print(e, file=sys.stderr)
         return 2
     except FeedError as e:
