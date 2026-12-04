@@ -20,6 +20,17 @@ def enum_name(message, field: str) -> str:
     return value.name if value is not None else str(number)
 
 
+def deleted(ctx: Context, feed_entity, where: str) -> bool:
+    """True for a FeedEntity marked is_deleted: it is skipped. Only incremental feeds delete, and GTFS-JP
+    feeds are full datasets [JP], so it is reported."""
+    if not feed_entity.is_deleted:
+        return False
+    ctx.problem(f"{where}: is_deleted", "not-allowed", "the entity is marked is_deleted (only incremental feeds "
+                "delete; GTFS-JP feeds are full datasets); it is skipped", "is_deleted が付いています（削除は差分"
+                "フィードだけのもので、GTFS-JP は全件のデータセットです）。使いません", level="warning")
+    return True
+
+
 @dataclass
 class Run:
     """What a TripDescriptor says about the run: values as written, None when unset, empty or invalid."""

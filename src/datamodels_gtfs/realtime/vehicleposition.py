@@ -13,7 +13,7 @@ from collections.abc import Iterator
 
 from ..ngsi import ordered
 from .context import Context, float32, iso_time
-from .descriptors import enum_name, read_trip, read_vehicle, run_key
+from .descriptors import deleted, enum_name, read_trip, read_vehicle, run_key
 
 TYPE = "VehiclePosition"
 
@@ -52,6 +52,8 @@ def convert(ctx: Context, message) -> Iterator[dict]:
         if not feed_entity.HasField("vehicle"):
             continue
         where = f"entity {feed_entity.id}"
+        if deleted(ctx, feed_entity, where):
+            continue
         entity = _entity(ctx, feed_entity.vehicle, where)
         if entity is None:
             continue

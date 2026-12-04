@@ -18,7 +18,7 @@ from collections.abc import Iterator
 
 from ..ngsi import ordered
 from .context import Context, iso_time
-from .descriptors import enum_name, read_trip, read_vehicle, run_key
+from .descriptors import deleted, enum_name, read_trip, read_vehicle, run_key
 from .timetable import midnight, seconds
 
 TYPE = "TripUpdate"
@@ -54,6 +54,8 @@ def convert(ctx: Context, message) -> Iterator[dict]:
     seen: dict[str, str] = {}  # entity id → FeedEntity.id
     for feed_entity in updates:
         where = f"entity {feed_entity.id}"
+        if deleted(ctx, feed_entity, where):
+            continue
         entity = _entity(ctx, feed_entity.trip_update, where, when)
         if entity is None:
             continue
