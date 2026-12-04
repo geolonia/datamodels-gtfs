@@ -139,6 +139,11 @@ def key_values(entity: dict) -> dict:
                     if member in value:
                         value = value[member]
                         break
+                else:
+                    member = None
+                if member == "value" and isinstance(value, dict) and value.get("@type") in ("Date", "DateTime") \
+                        and "@value" in value:
+                    value = value["@value"]  # a typed date or date-time; a JSON value is left as it is
             else:
                 value = unwrap({name: value})[name]
         out[name] = value

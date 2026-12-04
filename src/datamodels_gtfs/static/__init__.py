@@ -51,5 +51,5 @@ def convert(feed: Feed, feed_key: str, types: Iterable[str] | None = None, norma
             continue
         module = CONVERTERS[name]
         for entity in module.convert(ctx):
-            yield normalize(entity, module.KINDS) if normalized else entity
+            yield normalize(entity, module.KINDS, getattr(module, "DATES", None)) if normalized else entity
     ctx.finish()

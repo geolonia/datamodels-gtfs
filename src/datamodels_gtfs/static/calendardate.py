@@ -12,6 +12,8 @@ TYPE = "CalendarDate"
 FILE = "calendar_dates.txt"
 
 KINDS = {"serviceId": "Property", "date": "Property", "exceptionType": "Property"}
+# Properties with format date or date-time in the schema: typed in normalized form (catalog guide).
+DATES = {"date": "Date"}
 
 
 def convert(ctx: Context) -> Iterator[dict]:

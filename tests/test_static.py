@@ -62,7 +62,7 @@ def test_feed_info(make_feed, schemas):
     assert len(problems) == 0
     assert errors(kv, schemas) == []
     (norm,), _ = run(path, ["FeedInfo"], normalized=True)
-    assert norm["feedStartDate"] == {"type": "Property", "value": "2026-04-01"}
+    assert norm["feedStartDate"] == {"type": "Property", "value": {"@type": "Date", "@value": "2026-04-01"}}
     assert errors(norm, schemas) == []
 
 

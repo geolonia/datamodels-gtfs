@@ -13,6 +13,8 @@ FILE = "calendar.txt"
 DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 KINDS = {"serviceId": "Property", **{day: "Property" for day in DAYS}, "startDate": "Property",
          "endDate": "Property"}
+# Properties with format date or date-time in the schema: typed in normalized form (catalog guide).
+DATES = {"startDate": "Date", "endDate": "Date"}
 
 
 def convert(ctx: Context) -> Iterator[dict]:
