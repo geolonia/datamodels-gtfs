@@ -220,7 +220,7 @@ def _stop_time_updates(ctx: Context, tu, where: str, run, service_day: str, now:
             planned = getattr(scheduled, name) if scheduled is not None and timed else None
             event = _event(ctx, f"{here}.{name}", getattr(update, name),
                            None if planned is None else base + planned + shift, own_stops, missing, derived, why,
-                           now, rules)
+                           now, None if relationship == "SKIPPED" else rules)
             if event:
                 item[name] = event
         out.append(item)
@@ -313,6 +313,7 @@ def _event(ctx: Context, where: str, event, scheduled: int | None, own_stops: bo
                     f"time {time} は日時として書けない値です。書きません")
         time = None
         reported.add("time")
+    sent = time  # the feed's own time, when valid: check's rules look at what the feed says, not at derived values
     if ctx.rules and rules is not None:
         if delay is not None and time is not None and scheduled is not None and time != scheduled + delay:
             rules["inconsistent"] += 1  # both sent: the feed contradicts itself or the timetable
@@ -332,7 +333,7 @@ def _event(ctx: Context, where: str, event, scheduled: int | None, own_stops: bo
         out["delay"] = delay
     if time is not None:
         out["time"] = iso_time(time)
-    if ctx.rules and rules is not None and now is not None and time is not None and time < now \
+    if ctx.rules and rules is not None and now is not None and sent is not None and sent < now \
             and event.HasField("uncertainty") and event.uncertainty > 0:
         rules["passed"] += 1
     if event.HasField("uncertainty"):

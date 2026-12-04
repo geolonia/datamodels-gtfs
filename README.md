@@ -109,9 +109,12 @@ datamodels-gtfs validate entities.jsonl
   exit codes of `realtime`. Each snapshot gets the problems of `realtime` (with `--static`, such as
   trips missing from the static feed) and these GTFS-JP rules: `uncertainty` is 0 at a stop whose
   time is before the feed time (`uncertain-passed`); where a stop event gives both, `time` is the
-  scheduled time + `delay` (`inconsistent-delay`, with `--static`); the feed is no older than 30 s
-  when fetched (`stale`, a warning). The fetch time is the file's modification time, or
-  `--fetched-at` for a single snapshot.
+  scheduled time + `delay` (`inconsistent-delay`; the scheduled time comes from `--static`, or from
+  `scheduled_time` for NEW and REPLACEMENT trips); the feed is no older than 30 s when fetched
+  (`stale`, a warning; a feed made more than 30 s after it was fetched means a clock is wrong). The
+  rules look at the values the feed sends, not at values worked out from them. The fetch time is the
+  file's modification time, or `--fetched-at` for a single snapshot. A snapshot that cannot be read
+  stops the run with exit code 2.
 - `validate` checks each entity against `https://datamodels.jp/schema/transit/<Type>/v1.json`:
   exit 1 when an entity does not match, 2 when the input or a schema cannot be read.
 
@@ -164,9 +167,12 @@ datamodels-gtfs validate entities.jsonl
 - `check FEED.pb…` は、保存した GTFS Realtime フィードのスナップショットを読み、問題だけを書きます。終了コードは
   `realtime` と同じです。各スナップショットに、`realtime` の問題（`--static` があれば、静的フィードに無い便など）と、
   次の GTFS-JP の規則を当てはめます。時刻がフィードの時刻より前の停留所では `uncertainty` が 0
-  （`uncertain-passed`）。停車イベントに両方あるときは `time` = 予定時刻 + `delay`（`inconsistent-delay`、
-  `--static` が必要）。取得したとき、フィードが 30 秒より古くない（`stale`、警告）。取得した時刻はファイルの
-  更新日時で、スナップショットが 1 つなら `--fetched-at` でも指定できます。
+  （`uncertain-passed`）。停車イベントに両方あるときは `time` = 予定時刻 + `delay`（`inconsistent-delay`。
+  予定時刻は `--static` から、NEW と REPLACEMENT の便では `scheduled_time` から取ります）。取得したとき、
+  フィードが 30 秒より古くない（`stale`、警告。取得より 30 秒以上あとに作られたフィードは、時計のずれです）。
+  規則はフィードが送った値で確かめ、そこから求めた値は使いません。取得した時刻はファイルの更新日時で、
+  スナップショットが 1 つなら `--fetched-at` でも指定できます。読めないスナップショットがあると、終了コード 2 で
+  止まります。
 - `validate` は、各エンティティを `https://datamodels.jp/schema/transit/<型>/v1.json` で検証します。
   合わないエンティティがあれば 1、入力やスキーマを読めなければ 2 で終わります。
 

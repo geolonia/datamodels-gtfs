@@ -100,3 +100,40 @@ def test_cli(tmp_path, capsys):
     bad.write_bytes(b"not a feed")
     assert main(["check", str(bad), "--feed-key", TOEI]) == 2
     assert "bad.pb: not a GTFS Realtime feed" in capsys.readouterr().err
+
+
+# From the self-review
+
+def test_only_sent_values_and_no_skipped_stops(make_feed):
+    def invalid_time(tu):  # time out of range: left out, derived from delay; not a passed stop of the feed's
+        example(tu)
+        tu.stop_time_update[0].arrival.time = 2**60
+        tu.stop_time_update[0].arrival.uncertainty = 60
+
+    def skipped(tu):  # a SKIPPED stop is not passed
+        example(tu)
+        tu.vehicle.id = "other"
+        tu.trip.start_date = "20260716"
+        tu.timestamp = EXAMPLE_TIME + 86400
+        for update in tu.stop_time_update:
+            for event in (update.arrival, update.departure):
+                event.time += 86400
+        tu.stop_time_update[0].schedule_relationship = 1
+        tu.stop_time_update[0].arrival.uncertainty = 60
+
+    _, problems = checked(feed(("a", invalid_time), ("b", skipped), header_time=EXAMPLE_TIME), make_feed(STATIC))
+    assert "uncertain-passed" not in {p.code for p in problems}
+
+
+def test_fetched_at_errors(capsys):
+    import pytest
+
+    from datamodels_gtfs.cli import main
+
+    for bad in ("-5", "1.5", "abc", "99999999999999999", ""):
+        with pytest.raises(ValueError, match="--fetched-at"):
+            parse_time(bad)
+    pb = str(FIXTURES / "realtime" / "toei-train-trip-update.pb")
+    assert main(["check", pb, "--feed-key", TOEI, "--fetched-at", "abc"]) == 2
+    assert "--fetched-at: 'abc'" in capsys.readouterr().err
+    assert main(["check", pb, pb, "--feed-key", TOEI, "--fetched-at", ""]) == 2  # given, though empty

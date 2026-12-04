@@ -200,13 +200,13 @@ def _check(args) -> int:
     from .realtime.check import Snapshot, check, parse_time
     from .realtime.proto import ProtobufMissing
 
-    if args.fetched_at and len(args.feeds) > 1:
+    if args.fetched_at is not None and len(args.feeds) > 1:
         print("--fetched-at is for one snapshot; with several, each file's modification time is used",
               file=sys.stderr)
         return 2
     try:
         check_feed_key(args.feed_key)
-        fetched_at = parse_time(args.fetched_at) if args.fetched_at else None
+        fetched_at = parse_time(args.fetched_at) if args.fetched_at is not None else None
         snapshots = []
         for path in args.feeds:
             with open(path, "rb") as f:

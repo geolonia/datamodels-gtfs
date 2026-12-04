@@ -37,12 +37,19 @@ class Snapshot:
 def parse_time(text: str) -> int:
     """POSIX seconds of ``text``: an ISO 8601 date-time (JST when it has no offset) or POSIX seconds."""
     text = text.strip()
-    if text.isdigit():
-        return int(text)
-    when = datetime.datetime.fromisoformat(text.replace("Z", "+00:00"))  # 3.10 does not read Z
-    if when.tzinfo is None:
-        when = when.replace(tzinfo=JST)
-    return int(when.timestamp())
+    try:
+        if text.isdigit():
+            posix = int(text)
+        else:
+            when = datetime.datetime.fromisoformat(text.replace("Z", "+00:00"))  # 3.10 does not read Z
+            if when.tzinfo is None:
+                when = when.replace(tzinfo=JST)
+            posix = int(when.timestamp())
+    except (ValueError, OverflowError, OSError):
+        posix = None
+    if posix is None or iso_time(posix) is None:
+        raise ValueError(f"--fetched-at: {text!r} is not an ISO 8601 date-time or POSIX seconds")
+    return posix
 
 
 def check(snapshots: Iterable[Snapshot], feed_key: str, static: Feed | None = None,
@@ -70,7 +77,8 @@ def _freshness(snapshot: Snapshot, problems: Problems) -> None:
                              "header.timestamp は必須です。フィードを作った時刻です",
                              file=snapshot.source, column="header.timestamp"))
         return
-    made, fetched = iso_time(header.timestamp), iso_time(snapshot.fetched_at)
+    made = iso_time(header.timestamp) or str(header.timestamp)
+    fetched = iso_time(snapshot.fetched_at) or str(snapshot.fetched_at)
     age = snapshot.fetched_at - header.timestamp
     if age > FRESH_SECONDS:
         problems.add(Problem("stale", f"the feed was made at {made}, {age} s before it was fetched at {fetched}; "
