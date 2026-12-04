@@ -214,12 +214,24 @@ for the source and licence.
 
 ### Release / リリース
 
+Once, before the first release: on pypi.org, add a pending trusted publisher for the project
+`datamodels-gtfs` with owner `geolonia`, repository `datamodels-gtfs`, workflow `publish.yml` and
+environment `pypi`; in this repository's settings, create the environment `pypi`, limited to `v*` tags.
+Without the publisher, PyPI refuses the upload: the GitHub release stays published, and the workflow
+has to be run again once it is set up.
+
 1. In a PR: set `__version__` in `src/datamodels_gtfs/__init__.py` and move the entries under
    Unreleased in [CHANGELOG.md](https://github.com/geolonia/datamodels-gtfs/blob/main/CHANGELOG.md) to a section for the version and the release date.
 2. After it is merged, publish a GitHub release whose tag is `v` + the version, such as `v0.1.0`, on
    the merged commit. [publish.yml](https://github.com/geolonia/datamodels-gtfs/blob/main/.github/workflows/publish.yml) then checks the tag, runs the tests,
    builds the wheel and the sdist, and publishes them on PyPI by trusted publishing (no token is stored
    here). A pre-release publishes nothing.
+
+最初のリリースの前に一度だけ: pypi.org で、プロジェクト `datamodels-gtfs` に pending trusted publisher
+（owner `geolonia`、リポジトリ `datamodels-gtfs`、ワークフロー `publish.yml`、environment `pypi`）を
+登録します。このリポジトリの設定では、`v*` タグだけが使える environment `pypi` を作ります。publisher が
+無いと PyPI はアップロードを拒否します。GitHub のリリースは公開されたまま残るので、設定したあとで
+ワークフローを再実行します。
 
 1. PR で `src/datamodels_gtfs/__init__.py` の `__version__` を変え、[CHANGELOG.md](https://github.com/geolonia/datamodels-gtfs/blob/main/CHANGELOG.md) の
    Unreleased の項目を、そのバージョンとリリース日の節に移します。
