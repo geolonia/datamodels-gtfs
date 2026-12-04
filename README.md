@@ -10,18 +10,13 @@ GTFS-JP のフィードを [datamodels.jp](https://datamodels.jp) の `transit` 
 VehiclePosition、ServiceAlert のエンティティに変換するツールです。`check` は、保存した GTFS Realtime の
 スナップショットを、JSON Schema では確かめられない GTFS-JP 第4.0版 第2部の規則で検査します。
 
-> **Status: early development.** Converted so far: `feed_info.txt` → FeedInfo, `agency.txt` → Agency,
-> `stops.txt` → Stop, `routes.txt` → Route, `shapes.txt` → Shape, `calendar.txt` → Calendar,
-> `calendar_dates.txt` → CalendarDate, `trips.txt` → Trip, `stop_times.txt` → StopTime,
-> `frequencies.txt` → Frequency, `transfers.txt` → Transfer, `fare_attributes.txt` →
-> FareAttribute, `fare_rules.txt` → FareRule and `attributions.txt` → Attribution: every type of
-> the GTFS-JP static feed in the catalog. The plan and the order of the next types are in
-> [#1](https://github.com/geolonia/datamodels-gtfs/issues/1).
+> **Status: 0.1.0, the first release.** It converts every GTFS-JP static type and every GTFS Realtime
+> type of the catalog's `transit` subject. Before 1.0.0, a minor version may change the command line
+> and the entities written; see [CHANGELOG.md](https://github.com/geolonia/datamodels-gtfs/blob/main/CHANGELOG.md).
 >
-> **開発の初期段階です。** 今は `feed_info.txt` → FeedInfo、`agency.txt` → Agency、`stops.txt` → Stop、
-> `routes.txt` → Route、`shapes.txt` → Shape、`calendar.txt` → Calendar、`calendar_dates.txt` → CalendarDate、
-> `trips.txt` → Trip、`stop_times.txt` → StopTime、`frequencies.txt` → Frequency、`transfers.txt` → Transfer、`fare_attributes.txt` → FareAttribute、`fare_rules.txt` → FareRule、`attributions.txt` → Attribution を変換します。カタログにある GTFS-JP の静的フィードの型はこれで全部です。計画と次に対応する型の順番は
-> [#1](https://github.com/geolonia/datamodels-gtfs/issues/1) にあります。
+> **最初のリリース（0.1.0）です。** カタログの `transit` 分野にある GTFS-JP の静的フィードと GTFS Realtime の
+> 型をすべて変換します。1.0.0 より前は、マイナーバージョンでコマンドラインや出力するエンティティが変わることが
+> あります。[CHANGELOG.md](https://github.com/geolonia/datamodels-gtfs/blob/main/CHANGELOG.md) を見てください。
 
 ## Install / インストール
 
@@ -32,7 +27,13 @@ Python 3.10 以降。依存するパッケージは GTFS Realtime 用の `protob
 読み込みません。検証には `jsonschema`（`validate` の追加機能）を使います。
 
 ```bash
-pip install "datamodels-gtfs[validate] @ git+https://github.com/geolonia/datamodels-gtfs"
+pip install "datamodels-gtfs[validate]"
+```
+
+As a command only, in its own environment / コマンドとしてだけ、専用の環境に入れるとき:
+
+```bash
+uv tool install "datamodels-gtfs[validate]"
 ```
 
 ## Use / 使い方
@@ -208,8 +209,36 @@ uv run ruff check .
 `tests/schemas/` holds copies of the published schemas, and of the catalog schemas they refer to,
 so the tests run offline;
 `uv run python scripts/update_schemas.py` refreshes them, and CI checks that they are current.
-The test fixtures are extracts of Toei's real feeds; see [tests/fixtures/README.md](tests/fixtures/README.md)
+The test fixtures are extracts of Toei's real feeds; see [tests/fixtures/README.md](https://github.com/geolonia/datamodels-gtfs/blob/main/tests/fixtures/README.md)
 for the source and licence.
+
+### Release / リリース
+
+Once, before the first release: on pypi.org, add a pending trusted publisher for the project
+`datamodels-gtfs` with owner `geolonia`, repository `datamodels-gtfs`, workflow `publish.yml` and
+environment `pypi`; in this repository's settings, create the environment `pypi`, limited to `v*` tags.
+Without the publisher, PyPI refuses the upload: the GitHub release stays published, and the workflow
+has to be run again once it is set up.
+
+1. In a PR: set `__version__` in `src/datamodels_gtfs/__init__.py` and move the entries under
+   Unreleased in [CHANGELOG.md](https://github.com/geolonia/datamodels-gtfs/blob/main/CHANGELOG.md) to a section for the version and the release date.
+2. After it is merged, publish a GitHub release whose tag is `v` + the version, such as `v0.1.0`, on
+   the merged commit. [publish.yml](https://github.com/geolonia/datamodels-gtfs/blob/main/.github/workflows/publish.yml) then checks the tag, runs the tests,
+   builds the wheel and the sdist, and publishes them on PyPI by trusted publishing (no token is stored
+   here). A pre-release publishes nothing.
+
+最初のリリースの前に一度だけ: pypi.org で、プロジェクト `datamodels-gtfs` に pending trusted publisher
+（owner `geolonia`、リポジトリ `datamodels-gtfs`、ワークフロー `publish.yml`、environment `pypi`）を
+登録します。このリポジトリの設定では、`v*` タグだけが使える environment `pypi` を作ります。publisher が
+無いと PyPI はアップロードを拒否します。GitHub のリリースは公開されたまま残るので、設定したあとで
+ワークフローを再実行します。
+
+1. PR で `src/datamodels_gtfs/__init__.py` の `__version__` を変え、[CHANGELOG.md](https://github.com/geolonia/datamodels-gtfs/blob/main/CHANGELOG.md) の
+   Unreleased の項目を、そのバージョンとリリース日の節に移します。
+2. マージ後、そのコミットに `v` + バージョン（例: `v0.1.0`）のタグで GitHub のリリースを公開します。
+   [publish.yml](https://github.com/geolonia/datamodels-gtfs/blob/main/.github/workflows/publish.yml) がタグを確かめ、テストを実行し、wheel と sdist を作り、
+   trusted publishing で PyPI に公開します（トークンはこのリポジトリに置きません）。プレリリースでは
+   何も公開しません。
 
 ## Related / 関連
 
@@ -220,7 +249,7 @@ for the source and licence.
 
 ## License / ライセンス
 
-[MIT](LICENSE). `src/datamodels_gtfs/realtime/gtfs-realtime.proto` (and the descriptor built from it) is
+[MIT](https://github.com/geolonia/datamodels-gtfs/blob/main/LICENSE). `src/datamodels_gtfs/realtime/gtfs-realtime.proto` (and the descriptor built from it) is
 from [google/transit](https://github.com/google/transit), Apache-2.0
-([LICENSE-gtfs-realtime.txt](src/datamodels_gtfs/realtime/LICENSE-gtfs-realtime.txt)).
-Test fixtures: see [tests/fixtures/README.md](tests/fixtures/README.md).
+([LICENSE-gtfs-realtime.txt](https://github.com/geolonia/datamodels-gtfs/blob/main/src/datamodels_gtfs/realtime/LICENSE-gtfs-realtime.txt)).
+Test fixtures: see [tests/fixtures/README.md](https://github.com/geolonia/datamodels-gtfs/blob/main/tests/fixtures/README.md).
