@@ -260,6 +260,7 @@ def test_cli_validate_broken_schema_file(tmp_path, capsys):
 
 def test_cli_output_not_a_regular_file(make_feed, tmp_path):
     """-o /dev/null or /dev/stdout: no temporary file can be made next to it, so it is copied into."""
+    import errno
     import os
 
     path = make_feed({"agency.txt": AGENCY_HEADER + KAZAGURUMA})
@@ -283,7 +284,11 @@ def test_cli_output_not_a_regular_file(make_feed, tmp_path):
             assert main(["static", str(path), "--feed-key", "k", "-o", str(fifo)]) == status
         finally:
             if reader.is_alive():  # the run did not open the FIFO: release the reader
-                os.close(os.open(fifo, os.O_WRONLY | os.O_NONBLOCK))
+                try:
+                    os.close(os.open(fifo, os.O_WRONLY | os.O_NONBLOCK))
+                except OSError as error:  # ENXIO: the reader closed the FIFO in the meantime
+                    if error.errno != errno.ENXIO:
+                        raise
             reader.join(5)
         assert not reader.is_alive()
         assert [json.loads(line)["type"] for line in lines] == ["Agency"]
