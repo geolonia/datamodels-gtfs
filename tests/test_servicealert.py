@@ -134,7 +134,7 @@ def test_problems(make_feed, schemas):
     assert "alertUrl" not in odd_entity
     assert odd_entity["ttsHeaderText"] == {"languageMap": {"@none": "停留所の移設", "ja": "停留所の移設"}}
     assert found(problems) == [
-        ("required-missing", "entity a: alert.active_period[0]", "warning"),
+        ("unbounded", "entity a: alert.active_period[0]", "warning"),
         ("required-missing", "entity a: alert.informed_entity", "error"),
         ("required-missing", "entity a: alert.cause", "error"),
         ("required-missing", "entity a: alert.effect", "error"),
@@ -191,3 +191,16 @@ def test_selectors_and_deleted_entities(make_feed):
         ("required-missing", "entity a: alert.informed_entity[2].direction_id", "warning"),
         ("not-allowed", "entity b: is_deleted", "warning"),
     ]
+
+
+# From CodeRabbit
+
+def test_unbounded_period(make_feed):
+    """A period without start and end is all the time: no other period narrows the alert."""
+    def always(alert):
+        example(alert)
+        alert.active_period.add()
+
+    (entity,), problems = run(feed(("a", always)), make_feed(STATIC))
+    assert "activePeriods" not in entity
+    assert found(problems) == [("unbounded", "entity a: alert.active_period[1]", "warning")]

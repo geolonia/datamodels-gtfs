@@ -70,7 +70,15 @@ def _entity(ctx: Context, alert, alert_id: str, where: str) -> dict:
     entity: dict = {"id": ctx.id(TYPE, alert_id), "type": TYPE}
     periods = [p for i, period in enumerate(alert.active_period)
                if (p := _period(ctx, period, f"{where}: alert.active_period[{i}]"))]
-    if periods:
+    always = [i for i, period in enumerate(alert.active_period)
+              if not period.HasField("start") and not period.HasField("end")]
+    if always:
+        # A period without start and end is all the time: the alert is active whatever the other periods say.
+        ctx.problem(f"{where}: alert.active_period[{always[0]}]", "unbounded",
+                    "the period has neither start nor end, so the alert is active at all times; activePeriods "
+                    "is left out", "期間に start も end も無いため、お知らせは常に有効です。activePeriods は書きません",
+                    level="warning")
+    elif periods:
         entity["activePeriods"] = periods
     selectors = [s for i, selector in enumerate(alert.informed_entity)
                  if (s := _selector(ctx, selector, f"{where}: alert.informed_entity[{i}]"))]
@@ -116,8 +124,9 @@ def _period(ctx: Context, period, where: str) -> dict | None:
             else:
                 out[name] = text
     if not out:
-        ctx.problem(where, "required-missing", "the period has neither start nor end; it is left out",
-                    "期間に start も end もありません。書きません", level="warning")
+        if period.HasField("start") or period.HasField("end"):  # given, but not a time: already reported
+            ctx.problem(where, "required-missing", "the period has no start or end that can be written; it is "
+                        "left out", "期間に書ける start も end もありません。書きません", level="warning")
         return None
     if "start" in out and "end" in out and period.end < period.start:
         ctx.problem(where, "out-of-range", "the period ends before it starts", "期間の終わりが始まりより前です")
