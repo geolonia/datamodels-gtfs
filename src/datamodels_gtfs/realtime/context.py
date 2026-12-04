@@ -46,11 +46,21 @@ class Context:
     problems: Problems = field(default_factory=Problems)
     _ids: dict[tuple[str, str], set[str]] = field(default_factory=dict)
     _missing: set[str] = field(default_factory=set)  # static files reported missing
+    _timetable: object = None
 
     @classmethod
     def open(cls, feed_key: str, static: Feed | None = None, source: str | None = None,
              problems: Problems | None = None) -> Context:
         return cls(check_feed_key(feed_key), static, source, problems if problems is not None else Problems())
+
+    @property
+    def timetable(self):
+        """The static feed's timetable (service days, scheduled times), read when first needed."""
+        if self._timetable is None:
+            from .timetable import Timetable
+
+            self._timetable = Timetable(self.static)
+        return self._timetable
 
     def id(self, entity_type: str, *gtfs_ids: str) -> str:
         return entity_id(entity_type, self.feed_key, *gtfs_ids)
