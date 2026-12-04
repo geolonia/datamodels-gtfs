@@ -93,7 +93,7 @@ def test_row_problems(make_feed):
         ("required-missing", 5, "to_trip_id", "error"),
         ("not-allowed", 6, "transfer_type", "error"),
         ("not-allowed", 6, "min_transfer_time", "error"),
-        ("duplicate-id", 7, "the hash of " + ", ".join(("from_stop_id", "to_stop_id", "from_trip_id",
+        ("duplicate-id", 7, ", ".join(("from_stop_id", "to_stop_id", "from_trip_id",
                                                         "to_trip_id", "from_route_id", "to_route_id")), "error"),
         ("not-allowed", 8, "from_stop_id", "error"),
         ("not-allowed", 9, "from_stop_id", "error"),

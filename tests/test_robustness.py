@@ -256,3 +256,24 @@ def test_cli_validate_broken_schema_file(tmp_path, capsys):
     f.write_text('{"id": "x", "type": "Agency"}\n')
     assert main(["--lang", "en", "validate", str(f), "--schemas", str(tmp_path)]) == 2
     assert "cannot read" in capsys.readouterr().err
+
+
+def test_cli_output_not_a_regular_file(make_feed, tmp_path):
+    """-o /dev/null or /dev/stdout: no temporary file can be made next to it, so it is copied into."""
+    import os
+
+    path = make_feed({"agency.txt": AGENCY_HEADER + KAZAGURUMA})
+    status = main(["static", str(path), "--feed-key", "k", "-o", str(tmp_path / "out.jsonl")])  # 1: problems
+    assert status != 2 and main(["static", str(path), "--feed-key", "k", "-o", os.devnull]) == status
+    assert main(["realtime", str(tmp_path / "missing.pb"), "--feed-key", "k", "-o", os.devnull]) == 2
+    if hasattr(os, "mkfifo"):  # a FIFO, read while it is written
+        import threading
+
+        fifo = tmp_path / "fifo"
+        os.mkfifo(fifo)
+        lines = []
+        reader = threading.Thread(target=lambda: lines.extend(open(fifo, encoding="utf-8")))
+        reader.start()
+        assert main(["static", str(path), "--feed-key", "k", "-o", str(fifo)]) == status
+        reader.join(5)
+        assert [json.loads(line)["type"] for line in lines] == ["Agency"]

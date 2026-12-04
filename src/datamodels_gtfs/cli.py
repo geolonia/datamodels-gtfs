@@ -101,21 +101,26 @@ def _write(args, problems: Problems, entities) -> tuple[int, int]:
 
     Entities go to a temporary file first (next to the output, or in the temp folder for standard
     output) and are moved or copied only when the run succeeds, so a feed that cannot be read leaves no
-    partial JSON Lines behind.
+    partial JSON Lines behind. An output that is not a regular file (/dev/null, /dev/stdout, a FIFO) is
+    copied into, as standard output is: no file can be made next to it, nor moved onto it.
     """
     count = 0
     tmp = None
     status = 0
     try:
-        out_dir = os.path.dirname(os.path.abspath(args.output)) if args.output else None
+        special = bool(args.output) and os.path.exists(args.output) and not os.path.isfile(args.output)
+        out_dir = os.path.dirname(os.path.abspath(args.output)) if args.output and not special else None
         fd, tmp = tempfile.mkstemp(prefix=".datamodels-gtfs-", suffix=".jsonl", dir=out_dir)
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
             for entity in entities():
                 stream.write(json.dumps(entity, ensure_ascii=False) + "\n")
                 count += 1
-        if args.output:
+        if args.output and not special:
             os.replace(tmp, args.output)
             tmp = None
+        elif special:
+            with open(tmp, encoding="utf-8") as f, open(args.output, "w", encoding="utf-8") as out:
+                shutil.copyfileobj(f, out)
         else:
             with open(tmp, encoding="utf-8") as f:
                 shutil.copyfileobj(f, sys.stdout)

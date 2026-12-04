@@ -40,7 +40,7 @@ def convert(ctx: Context) -> Iterator[dict]:
             continue  # the fare is the point of the row; reported above
         # Duplicates are found by the id itself (see Transfer).
         digest = key_hash(tuple(row.get(column) or "" for column in KEY))
-        if not ctx.unique(seen, digest, row, "the hash of " + ", ".join(KEY)):
+        if not ctx.unique(seen, digest, row, ", ".join(KEY), hashed=True):
             continue
         entity: dict = {"id": ctx.id(TYPE, digest), "type": TYPE,
                         "fare": ctx.ref(row, "fare_id", "FareAttribute", "fare_attributes.txt", "fare_id")}

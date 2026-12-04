@@ -109,10 +109,13 @@ def test_fare_rule_problems(make_feed):
     assert [(code, line, column) for code, _, line, column, _ in found(problems)] == [
         ("ref-missing", 3, "fare_id"),
         ("ref-missing", 3, "contains_id"),
-        ("duplicate-id", 4, "the hash of fare_id, route_id, origin_id, destination_id, contains_id"),
+        ("duplicate-id", 4, "fare_id, route_id, origin_id, destination_id, contains_id"),
         ("required-missing", 5, "fare_id"),
         ("ref-missing", 6, "route_id"),
     ]
+    duplicate = next(p for p in problems if p.code == "duplicate-id")  # each language says "the hash" its way
+    assert duplicate.en.startswith("the hash of fare_id, ") and "the hash" not in duplicate.ja
+    assert duplicate.ja.startswith("fare_id, route_id, origin_id, destination_id, contains_id のハッシュ ")
 
 
 # From the self-review

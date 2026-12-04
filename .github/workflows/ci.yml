@@ -34,6 +34,11 @@ jobs:
         run: uv run --locked ruff check .
       - name: Test
         run: uv run --locked pytest -q
+      # The oldest versions pyproject.toml allows (protobuf 4.21, jsonschema 4.18), on the oldest Python:
+      # a release must work with them, not only with the locked ones. The lock file is not changed.
+      - name: Test with the lowest dependencies
+        if: matrix.python == '3.10'
+        run: uv run --isolated --resolution lowest-direct pytest -q
 
   schemas:
     # The copies in tests/schemas must match the schemas published on datamodels.jp.

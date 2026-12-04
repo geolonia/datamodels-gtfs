@@ -52,7 +52,7 @@ def convert(ctx: Context) -> Iterator[dict]:
         points = shapes.setdefault(shape_id, [])
         if lat is None or lon is None or sequence is None:
             continue  # reported above; the point is left out
-        if not ctx.unique(seen, (shape_id, sequence), row, "shape_id and shape_pt_sequence"):
+        if not ctx.unique(seen, (shape_id, sequence), row, "shape_id, shape_pt_sequence"):
             continue
         distance = ctx.number(row, "shape_dist_traveled", 0, float("inf"))
         points.append(_Point(sequence, row.line, lon, lat, distance, row.get("shape_dist_traveled") is not None))
