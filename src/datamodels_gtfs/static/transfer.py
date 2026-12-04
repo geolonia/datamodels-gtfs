@@ -56,7 +56,7 @@ def convert(ctx: Context) -> Iterator[dict]:
         # Duplicates are found by the id itself: two different keys that join to the same text (a value
         # that contains U+001F) would otherwise give two entities with one id.
         digest = key_hash(tuple(row.get(column) or "" for column in KEY))
-        if not ctx.unique(seen, digest, row, "the hash of " + ", ".join(KEY)):
+        if not ctx.unique(seen, digest, row, ", ".join(KEY), hashed=True):
             continue
         entity: dict = {"id": ctx.id(TYPE, digest), "type": TYPE}
         for attr, column, entity_type, file, id_column in REFS:

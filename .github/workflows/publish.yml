@@ -49,6 +49,10 @@ jobs:
             exit 1
           fi
 
+      - name: Lint
+        run: uv run --locked ruff check .
+
+      # Locked dependencies only in the job that builds the release; CI tests the lowest allowed ones.
       - name: Test
         run: uv run --locked pytest -q
 

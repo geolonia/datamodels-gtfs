@@ -74,7 +74,7 @@ def test_point_problems(make_feed):
         ("out-of-range", 3, "shape_pt_lat", "error"),
         ("not-number", 4, "shape_pt_lon", "error"),
         ("not-allowed", 5, "shape_pt_sequence", "error"),
-        ("duplicate-id", 6, "shape_id and shape_pt_sequence", "error"),
+        ("duplicate-id", 6, "shape_id, shape_pt_sequence", "error"),
         ("required-missing", 7, "shape_id", "error"),
     ]
 

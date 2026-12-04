@@ -110,16 +110,18 @@ class Context:
                 self.problem(row, column, "required-missing", f"{column} is required but empty or missing",
                              f"{column} は必須ですが、空か、ありません")
 
-    def unique(self, seen: dict, key, row: Row, column: str) -> bool:
+    def unique(self, seen: dict, key, row: Row, column: str, hashed: bool = False) -> bool:
         """False, with a problem, when ``key`` was already on an earlier row (whose line is in ``seen``).
 
-        ``key`` is a value, or a tuple of values for a key of several columns.
+        ``key`` is a value, or a tuple of values for a key of several columns (``column`` then names them,
+        separated by ", "). ``hashed``: ``key`` is the hash of those columns.
         """
         if key in seen:
             shown = " / ".join(map(repr, key)) if isinstance(key, tuple) else repr(key)
+            label, label_ja = (f"the hash of {column}", f"{column} のハッシュ") if hashed else (column, column)
             self.problem(row, column, "duplicate-id",
-                         f"{column} {shown} is already on line {seen[key]}; the row is skipped",
-                         f"{column} {shown} は {seen[key]} 行目にもあるため、この行は使いません")
+                         f"{label} {shown} is already on line {seen[key]}; the row is skipped",
+                         f"{label_ja} {shown} は {seen[key]} 行目にもあるため、この行は使いません")
             return False
         seen[key] = row.line
         return True

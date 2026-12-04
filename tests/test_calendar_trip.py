@@ -86,7 +86,7 @@ def test_calendar_dates(make_feed, schemas):
     assert len(entities) == 3
     assert "exceptionType" not in entities[2]
     assert found(problems) == [
-        ("duplicate-id", "calendar_dates.txt", 4, "service_id and date"),
+        ("duplicate-id", "calendar_dates.txt", 4, "service_id, date"),
         ("not-allowed", "calendar_dates.txt", 5, "exception_type"),
         ("required-missing", "calendar_dates.txt", 6, "date"),
     ]
@@ -211,7 +211,7 @@ def test_frequency_problems(make_feed):
         ("out-of-range", "frequencies.txt", 3, "end_time"),
         ("not-allowed", "frequencies.txt", 3, "headway_secs"),
         ("not-allowed", "frequencies.txt", 3, "exact_times"),
-        ("duplicate-id", "frequencies.txt", 4, "trip_id and start_time"),
+        ("duplicate-id", "frequencies.txt", 4, "trip_id, start_time"),
         ("not-time", "frequencies.txt", 5, "start_time"),
         ("required-missing", "frequencies.txt", 6, "end_time"),
     ]

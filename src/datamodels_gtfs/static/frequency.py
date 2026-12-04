@@ -25,7 +25,7 @@ def convert(ctx: Context) -> Iterator[dict]:
         start = ctx.time(row, "start_time")
         if trip_id is None or start is None:
             continue  # the id is made from both; reported above
-        if not ctx.unique(seen, (trip_id, start), row, "trip_id and start_time"):
+        if not ctx.unique(seen, (trip_id, start), row, "trip_id, start_time"):
             continue
         # The id is urn:ngsi-ld:Frequency:<feedKey>:<trip_id>:<start_time without colons> (notes.yaml).
         entity: dict = {"id": ctx.id(TYPE, trip_id, start.replace(":", "")), "type": TYPE,

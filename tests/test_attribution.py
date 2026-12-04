@@ -5,6 +5,7 @@ from __future__ import annotations
 from datamodels_gtfs.feed import Feed
 from datamodels_gtfs.problems import Problems
 from datamodels_gtfs.static import convert
+from datamodels_gtfs.static.attribution import HASHED
 from datamodels_gtfs.static.transfer import key_hash
 from datamodels_gtfs.validate import errors
 
@@ -89,7 +90,7 @@ def test_rows_of_one_organisation_without_id(make_feed):
     entities, problems = run(make_feed({"attributions.txt": HEADER + ",,,,会社,1,,,,,\n" ",,,,会社,,1,,,,\n"
                                         ",,,,会社,1,,,,,\n"}))
     assert len(entities) == 2 and entities[0]["id"] != entities[1]["id"]
-    assert found(problems) == [("duplicate-id", 4, "the hash of the row", "error")]
+    assert found(problems) == [("duplicate-id", 4, ", ".join(HASHED), "error")]
 
 
 # From the self-review
