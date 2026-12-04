@@ -170,7 +170,8 @@ def test_alert_old():
     data = alert_feed((None, EXAMPLE_TIME - week - 1),  # ended over a week ago
                       (None, EXAMPLE_TIME - week),  # exactly a week: not older
                       (EXAMPLE_TIME - 30 * 86400, None),  # started a month ago, going on
-                      (None, None))  # no period: always
+                      (None, None),  # no period: always
+                      (None, 0))  # an end of 0: taken as none
     _, problems = checked(data)
     assert [(p.code, p.column) for p in problems] == [("alert-old", "entity a0: alert.active_period")]
 
@@ -204,13 +205,25 @@ def test_trip_dropped(make_feed):
     run = "urn:ngsi-ld:TripUpdate:" + KEY + ":weekday_0805_2:2026-07-15"
     by_own_time = feed(("a", last_stop_only), header_time=EXAMPLE_TIME)
     by_delay = feed(("a", early_stop_only), header_time=EXAMPLE_TIME)
-    at = {s: feed(header_time=EXAMPLE_TIME + s) for s in (60, 74, 75)}  # 08:23:35, 08:23:49, 08:23:50
+    def other(tu):  # another trip: the feed is not empty
+        example(tu)
+        tu.trip.trip_id = "late"
+        tu.trip.start_date = "20260714"
+
+    at = {s: feed(("o", other), header_time=EXAMPLE_TIME + s) for s in (60, 74, 75)}  # 08:23:35, :49, :50
     assert snapshots(make_feed, by_own_time, at[60]) == [("trip-dropped", "s1.pb", run)]  # before 08:24:05
     assert snapshots(make_feed, by_delay, at[74]) == [("trip-dropped", "s1.pb", run)]  # before 08:23:50
     assert snapshots(make_feed, by_delay, at[75]) == []  # 1 minute after 08:22:50 is over
     alerts_only = alert_feed((None, None), header_time=EXAMPLE_TIME + 10)  # another feed: not compared
     assert snapshots(make_feed, by_own_time, alerts_only) == []
     assert snapshots(make_feed, by_own_time, alerts_only, by_own_time) == []  # still there in the next one
+    assert snapshots(make_feed, by_own_time, feed(header_time=EXAMPLE_TIME + 10)) == []  # empty: any feed
+
+    def unresolved(tu):  # still in the feed, though its id cannot be made (no start_date, no calendar day)
+        last_stop_only(tu)
+        tu.trip.ClearField("start_date")
+        tu.timestamp = EXAMPLE_TIME + 4 * 86400  # a Sunday: the weekday service does not run
+    assert snapshots(make_feed, by_own_time, feed(("a", unresolved), header_time=EXAMPLE_TIME + 60)) == []
 
     def canceled(tu):
         last_stop_only(tu)

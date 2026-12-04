@@ -114,8 +114,8 @@ datamodels-gtfs validate entities.jsonl
   it was fetched means a clock is wrong, a warning). The 30 s refresh of the content cannot be seen
   in a snapshot. An alert whose every active period ended more than a week before the feed time is
   reported (`alert-old`; one still going on, or without an end, is never old). Over consecutive
-  snapshots of the trip update feed (in time order; snapshots with only vehicles or alerts are left
-  out of this), a trip that leaves the feed before 1 minute after its arrival at the last stop is
+  snapshots of the trip update feed (in time order; empty snapshots, and those with only vehicles or
+  alerts, are left out of this), a trip that leaves the feed before 1 minute after its arrival at the last stop is
   reported (`trip-dropped`, with `--static`): the arrival is the update's own time at the last stop,
   or the timetable's plus the last delay. Snapshots 5 minutes apart only show trips that left well
   before that minute. The rules look at the values the feed sends, not at values worked out from them.
@@ -179,7 +179,7 @@ datamodels-gtfs validate entities.jsonl
   あとに作られたフィードは時計のずれで、警告です）。内容を 30 秒ごとに更新する規則は、スナップショットでは
   確かめられません。すべての有効期間がフィードの時刻の 1 週間より前に終わったお知らせを報告します
   （`alert-old`。続いているお知らせや、終わりの無いお知らせは古くなりません）。便の更新のフィードの続いた
-  スナップショット（時刻順。車両やお知らせだけのスナップショットは除きます）で、終点に着いて 1 分たつ前に
+  スナップショット（時刻順。空のスナップショットと、車両やお知らせだけのスナップショットは除きます）で、終点に着いて 1 分たつ前に
   フィードから消えた便を報告します（`trip-dropped`、`--static` が必要）。着く時刻は、更新にある終点の時刻か、
   時刻表の時刻に最後の遅れを足したものです。5 分おきのスナップショットでは、その 1 分よりかなり前に消えた便
   だけが分かります。

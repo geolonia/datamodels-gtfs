@@ -89,11 +89,12 @@ def check(snapshots: Iterable[Snapshot], feed_key: str, static: Feed | None = No
         now = message.header.timestamp if message.header.HasField("timestamp") else snapshot.fetched_at
         _alerts(snapshot, message, now, problems)
         updates = {e["id"]: e for e in entities if e["type"] == "TripUpdate"}
-        # A snapshot of the trip update feed: it has trip updates, or nothing else (an empty feed). One with
-        # only vehicles or alerts is another feed, and is not compared.
-        if any(e.HasField("trip_update") for e in message.entity) or \
-                not any(e.HasField("vehicle") or e.HasField("alert") for e in message.entity):
-            runs.append(_Runs(snapshot.source, now, updates))
+        # Only snapshots with trip updates are compared: an empty one may be of any feed (an alert feed
+        # without alerts), and one with only vehicles or alerts is another feed.
+        trip_ids = {e.trip_update.trip.trip_id for e in message.entity
+                    if e.HasField("trip_update") and not e.is_deleted}
+        if trip_ids or any(e.HasField("trip_update") for e in message.entity):
+            runs.append(_Runs(snapshot.source, now, updates, trip_ids))
     _dropped(sorted(runs, key=lambda r: r.time), feed_key, static, problems)
     return count
 
@@ -103,6 +104,7 @@ class _Runs:
     source: str
     time: int  # the feed time: header.timestamp, or the fetch time without one
     updates: dict[str, dict] = field(default_factory=dict)  # TripUpdate id → key-values entity
+    trip_ids: set[str] = field(default_factory=set)  # every trip_id in the feed, converted or not
 
 
 def _alerts(snapshot: Snapshot, message, now: int, problems: Problems) -> None:
@@ -110,8 +112,8 @@ def _alerts(snapshot: Snapshot, message, now: int, problems: Problems) -> None:
         if not feed_entity.HasField("alert") or feed_entity.is_deleted:
             continue
         periods = feed_entity.alert.active_period
-        if not periods or not all(p.HasField("end") for p in periods):
-            continue  # going on, or without an end: never old
+        if not periods or not all(p.HasField("end") and p.end for p in periods):
+            continue  # going on, or without an end (0 is taken as none): never old
         end = max(p.end for p in periods)
         if now - end > ALERT_SECONDS:
             ended = iso_time(end) or str(end)
@@ -127,10 +129,14 @@ def _dropped(runs: list[_Runs], feed_key: str, static: Feed | None, problems: Pr
     if len(runs) < 2:
         return
     ends = _Ends(feed_key, static)
+    if ends.timetable is not None:  # stop_times.txt in one pass for every trip that may be compared
+        ends.timetable.load({ends.trip_id(e) for r in runs for e in r.updates.values() if "trip" in e})
     for before, after in pairwise(runs):
         for run_id, entity in before.updates.items():
             if run_id in after.updates or entity.get("scheduleRelationship") in NOT_RUNNING:
                 continue
+            if "trip" in entity and ends.trip_id(entity) in after.trip_ids:
+                continue  # still in the feed, though not converted there (an id it cannot resolve)
             end = ends.arrival(run_id, entity)
             if end is None or after.time >= end + KEEP_SECONDS:
                 continue
@@ -150,11 +156,15 @@ class _Ends:
         self.timetable = Timetable(static) if static is not None else None
         self._frequencies: set[str] | None = None
 
+    @staticmethod
+    def trip_id(entity: dict) -> str:
+        return unquote(entity["trip"].rsplit(":", 1)[1])
+
     def arrival(self, run_id: str, entity: dict) -> int | None:
         updates = entity.get("stopTimeUpdates") or []
         if not updates or self.timetable is None or "trip" not in entity:
             return None  # without the timetable, the last stop is not known
-        trip_id = unquote(entity["trip"].rsplit(":", 1)[1])
+        trip_id = self.trip_id(entity)
         stops = self.timetable.stops(trip_id)
         if not stops or entity.get("scheduleRelationship") in ("NEW", "REPLACEMENT", "ADDED"):
             return None  # its own stops: the timetable does not say where it ends
