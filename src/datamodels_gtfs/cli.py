@@ -45,7 +45,7 @@ def _parser() -> argparse.ArgumentParser:
                    help="convert only this type (repeatable) / この型だけを変換（複数可）")
     s.add_argument("--normalized", action="store_true", help="normalized form / 正規化形式で出力")
     s.add_argument("--strict", action="store_true",
-                   help="GTFS-JP level: do not fill international defaults (empty location_type, route colours, "
+                   help="GTFS-JP level: do not fill international defaults (route colours, "
                    "the only agency); report them as errors / "
                    "GTFS-JP の水準で検査し、国際仕様の既定値を補わずエラーにする")
     s.add_argument("-o", "--output", help="JSON Lines file (default: standard output) / 出力ファイル")
