@@ -60,11 +60,13 @@ datamodels-gtfs validate entities.jsonl
   (`ja-Hrkt`) and translations from `translations.txt`. Dates become `YYYY-MM-DD` and times `HH:MM:SS` (still times of the service day, so
   `25:30:00` stays as it is); a reference
   to a row that does not exist is reported, and the Relationship is still written.
-- Where GTFS-JP requires a value that the international GTFS reference lets you leave empty (an
-  empty `location_type`, one route colour without the other, an empty `routes.agency_id` in a feed
-  with one agency), the international default is filled in with a `default-filled` warning.
-  `--strict` checks at the GTFS-JP level instead: nothing is filled, and each one is a
-  `required-missing` error.
+- Where GTFS-JP requires a value that the international GTFS reference lets you leave empty (one
+  route colour without the other, an empty `routes.agency_id` in a feed with one agency), the
+  international default is filled in with a `default-filled` warning. `--strict` checks at the
+  GTFS-JP level instead: nothing is filled, and each one is a `required-missing` error. An empty
+  `location_type` cell is not one of these: GTFS-JP v4 writes its values as "0 or empty", so it
+  becomes `locationType: 0` with no problem, with or without `--strict`; a missing
+  `location_type` column is still reported.
 - Rules that span the rows of a trip are checked too: times at the first and last stop, and times
   and `shape_dist_traveled` along the trip. `stop_times.txt` is read row by row, so memory stays
   small (the 1.1 million stop times of the Toei bus feed take about 20 seconds and 90 MB). If the
@@ -135,9 +137,12 @@ datamodels-gtfs validate entities.jsonl
   法人番号（13 桁）、ハイフン、フィードの名前を勧めます。
 - 名前は LanguageProperty です。フィードの言語の値に、`translations.txt` の読み（`ja-Hrkt`）と
   翻訳を加えます。日付は `YYYY-MM-DD`、時刻は `HH:MM:SS` にします（運行日の時刻のままなので、`25:30:00` もそのままです）。無い行への参照は報告し、Relationship はそのまま書きます。
-- GTFS-JP では必須で、国際仕様では空にできる値（空の `location_type`、片方だけの路線の色、事業者が
-  1 つのフィードでの空の `routes.agency_id`）は、国際仕様の既定値を補い、`default-filled` の警告を
-  出します。`--strict` を付けると GTFS-JP の水準で検査し、値を補わずに `required-missing` のエラーにします。
+- GTFS-JP では必須で、国際仕様では空にできる値（片方だけの路線の色、事業者が 1 つのフィードでの
+  空の `routes.agency_id`）は、国際仕様の既定値を補い、`default-filled` の警告を出します。
+  `--strict` を付けると GTFS-JP の水準で検査し、値を補わずに `required-missing` のエラーにします。
+  空の `location_type` はこれに含みません。GTFS-JP 第4.0版では値が「0 または空」と書かれているため、
+  `--strict` の有無にかかわらず問題なく `locationType: 0` になります。`location_type` の列自体が
+  無い場合は、これまでどおり報告します。
 - 便の行にまたがる規則も確かめます。始発と終着の時刻、便に沿った時刻と `shape_dist_traveled` です。
   `stop_times.txt` は 1 行ずつ読むので、メモリはあまり使いません（都営バスの 110 万件の停車時刻で
   約 20 秒、90 MB）。便の行がファイルの中でまとまっていないときは、便に沿った検査は続いた行の中だけで行い、

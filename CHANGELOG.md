@@ -4,6 +4,13 @@ All notable changes to `datamodels-gtfs`. The format follows [Keep a Changelog](
 
 ## [Unreleased]
 
+### Fixed
+
+- An empty `location_type` cell in `stops.txt` is valid GTFS-JP v4 ("0 or empty: a platform or
+  pole"), so it now becomes `locationType: 0` with no problem, with or without `--strict`,
+  instead of a `default-filled` warning or a `required-missing` error. A missing
+  `location_type` column is still reported as before (#25).
+
 ## [0.1.0] - 2026-12-05
 
 The first release: every GTFS-JP static type and every GTFS Realtime type of the datamodels.jp `transit` subject, written as NGSI-LD, and `check` for the GTFS-JP v4.0 Part 2 rules that a JSON Schema cannot check (#1).

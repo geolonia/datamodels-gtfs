@@ -216,29 +216,43 @@ def test_lenient_fills_defaults(make_feed, schemas):
     assert stops_and_routes["R1"]["routeTextColor"] == "000000"
     assert stops_and_routes["R2"]["routeColor"] == "FFFFFF"
     assert all(errors(e, schemas) == [] for e in entities)
+    # The empty location_type cell is valid GTFS-JP ("0 or empty"), so it is not reported (#25).
     assert found(problems) == [
-        ("default-filled", "stops.txt", 2, "location_type", "warning"),
         ("default-filled", "routes.txt", 2, "agency_id", "warning"),
         ("default-filled", "routes.txt", 2, "route_text_color", "warning"),
         ("default-filled", "routes.txt", 3, "route_color", "warning"),
     ]
-    assert problems.items[0].ja.startswith("location_type が空のため、国際仕様のとおり 0 を使います")
+    assert problems.items[0].ja.startswith("agency_id が空のため")
     assert problems.errors == []
 
 
 def test_strict_reports_defaults(make_feed):
     entities, problems = run(make_feed(DEFAULTS), ["Stop", "Route"], strict=True)
     stops_and_routes = by_id(entities)
-    assert "locationType" not in stops_and_routes["S1"]
+    assert stops_and_routes["S1"]["locationType"] == 0  # an empty cell is valid, even with --strict (#25)
     assert "agency" not in stops_and_routes["R1"]
     assert "routeTextColor" not in stops_and_routes["R1"]
     assert "routeColor" not in stops_and_routes["R2"]
     assert found(problems) == [
-        ("required-missing", "stops.txt", 2, "location_type", "error"),
         ("required-missing", "routes.txt", 2, "agency_id", "error"),
         ("required-missing", "routes.txt", 2, "route_text_color", "error"),
         ("required-missing", "routes.txt", 3, "route_color", "error"),
     ]
+
+
+def test_missing_location_type_column_is_still_reported(make_feed):
+    # Only the column is required by GTFS-JP; without it every stop would be a platform (#25).
+    files = {
+        "agency.txt": AGENCY,
+        "stops.txt": "stop_id,stop_name,stop_lat,stop_lon\nS1,乗り場,35.0,139.0\n",
+        "translations.txt": TRANSLATIONS + "stops,stop_name,ja-Hrkt,のりば,S1,,\n",
+    }
+    entities, problems = run(make_feed(files), ["Stop"])
+    assert by_id(entities)["S1"]["locationType"] == 0
+    assert found(problems) == [("default-filled", "stops.txt", 2, "location_type", "warning")]
+    entities, problems = run(make_feed(files), ["Stop"], strict=True)
+    assert "locationType" not in by_id(entities)["S1"]
+    assert found(problems) == [("required-missing", "stops.txt", 2, "location_type", "error")]
 
 
 def test_cli_strict_exit_1(make_feed, tmp_path, capsys):
@@ -248,9 +262,9 @@ def test_cli_strict_exit_1(make_feed, tmp_path, capsys):
     out = tmp_path / "out.jsonl"
     args = ["--lang", "en", "static", str(path), "--feed-key", KEY, "--type", "Stop", "--type", "Route", "-o", str(out)]
     assert main(args) == 0
-    assert "4 warnings" in capsys.readouterr().err
+    assert "3 warnings" in capsys.readouterr().err
     assert main([*args, "--strict"]) == 1
-    assert "error required-missing: stops.txt:2 location_type:" in capsys.readouterr().err
+    assert "error required-missing: routes.txt:2 agency_id:" in capsys.readouterr().err
     assert len(out.read_text("utf-8").splitlines()) == 3  # entities are still written
 
 

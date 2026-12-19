@@ -45,6 +45,9 @@ def convert(ctx: Context) -> Iterator[dict]:
         ctx.missing_file(FILE)
         return
     seen: dict[str, int] = {}
+    # GTFS-JP v4 writes the values of location_type as "0 or empty: a platform or pole", so an
+    # empty cell is a valid 0, with or without --strict; only a missing column is a problem (#25).
+    has_location_type = "location_type" in ctx.feed.header(FILE)
     for row in ctx.feed.rows(FILE, ctx.problems):
         stop_id = row.get("stop_id")
         if stop_id is None:
@@ -57,8 +60,12 @@ def convert(ctx: Context) -> Iterator[dict]:
 
         location_type = ctx.integer(row, "location_type", allowed=(0, 1, 2, 3, 4))
         if location_type is None and row.get("location_type") is None:
-            location_type = ctx.default(row, "location_type", 0, "an empty location_type is a stop or platform",
-                                        "空の location_type は停留所・乗り場")
+            if has_location_type:
+                location_type = 0
+            else:
+                location_type = ctx.default(row, "location_type", 0,
+                                            "a missing location_type column means every stop is a platform",
+                                            "location_type の列が無いと、すべての停留所が乗り場になります")
         if location_type is not None:
             entity["locationType"] = location_type
 
